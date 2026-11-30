@@ -11,6 +11,8 @@ export default async function ReglagesPage() {
   const s = await getConsoleSettings();
   const highlightRow = await prisma.platformSetting.findUnique({ where: { key: "investorHighlights" } });
   const highlightsText = typeof highlightRow?.value === "string" ? highlightRow.value : "";
+  const alertRow = await prisma.platformSetting.findUnique({ where: { key: "alertPrefs" } });
+  const alertPrefs = { channel: "email", enabled: [] as string[], ...((alertRow?.value ?? {}) as object) } as { channel: string; enabled: string[] };
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -27,6 +29,21 @@ export default async function ReglagesPage() {
             </select>
           </Field>
           <Field label="Adresse de réception (vide = adresse par défaut)"><input name="email" type="email" defaultValue={s.summary.email ?? ""} className={inputClass} /></Field>
+        </section>
+
+        <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">
+          <h2 className="font-semibold">Centre d&apos;alertes</h2>
+          <p className="text-xs text-muted">Choisissez les alertes à recevoir. Le canal « push » est enregistré mais son envoi n&apos;est pas encore branché.</p>
+          {[["nouveau_client", "Nouveau client"], ["paiement", "Paiement reçu"], ["client_rouge", "Client passé au rouge"], ["incident_critique", "Incident critique"], ["connexion_inconnue", "Connexion inconnue à la console"]].map(([k, label]) => (
+            <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" name={"alert_" + k} defaultChecked={alertPrefs.enabled.includes(k)} /> {label}</label>
+          ))}
+          <Field label="Canal">
+            <select name="alertChannel" defaultValue={alertPrefs.channel} className={inputClass}>
+              <option value="push">Notification push (à brancher)</option>
+              <option value="email">E-mail</option>
+              <option value="resume">Résumé quotidien seulement</option>
+            </select>
+          </Field>
         </section>
 
         <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">

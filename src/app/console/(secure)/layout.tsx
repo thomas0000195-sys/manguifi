@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getConsoleUser } from "@/lib/console/session";
 import { modulesFor } from "@/lib/console/modules";
 import { logoutConsoleAction } from "@/app/actions/console-logout";
+import ConsoleSearch from "../ConsoleSearch";
 
 /** Garde serveur de toute la console : sans session super admin valide, retour à la connexion. */
 export default async function SecureConsoleLayout({ children }: { children: React.ReactNode }) {
@@ -22,6 +23,7 @@ export default async function SecureConsoleLayout({ children }: { children: Reac
             </Link>
           ))}
         </nav>
+        <div className="mt-4"><ConsoleSearch /></div>
         <form action={logoutConsoleAction} className="mt-4">
           <button className="text-xs font-medium text-muted hover:text-red-600">Déconnexion</button>
         </form>

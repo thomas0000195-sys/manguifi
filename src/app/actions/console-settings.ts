@@ -28,6 +28,14 @@ export async function saveConsoleSettingsAction(_prev: SettingsState, formData: 
     fx: { XOF: 1, EUR: 655.957, USD: usd },
     tax: { enabled: taxEnabled, ratePercent: taxRate },
   };
+  // Centre d'alertes : types activés et canal. Le push n'est pas encore branché.
+  const ALERT_TYPES = ["nouveau_client", "paiement", "client_rouge", "incident_critique", "connexion_inconnue"];
+  const alertChannel = String(formData.get("alertChannel") ?? "email");
+  const alerts = {
+    channel: ["push", "email", "resume"].includes(alertChannel) ? alertChannel : "email",
+    enabled: ALERT_TYPES.filter((t) => formData.get("alert_" + t) === "on"),
+  };
+  await prisma.platformSetting.upsert({ where: { key: "alertPrefs" }, create: { key: "alertPrefs", value: alerts }, update: { value: alerts } });
   const highlights = String(formData.get("investorHighlights") ?? "").trim().slice(0, 1500);
   await prisma.platformSetting.upsert({ where: { key: "investorHighlights" }, create: { key: "investorHighlights", value: highlights }, update: { value: highlights } });
   for (const [key, value] of Object.entries(values)) {
