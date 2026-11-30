@@ -62,6 +62,13 @@ export async function createSession(payload: Omit<SessionPayload, "cv">) {
     .setExpirationTime("30d")
     .sign(getSecretKey());
 
+  // Dernière connexion : utilisée par la santé des clients (lot 5). Une erreur ici ne bloque pas la connexion.
+  try {
+    await prisma.user.update({ where: { id: payload.userId }, data: { lastLoginAt: new Date() } });
+  } catch {
+    // La date de connexion est indicative : son échec ne bloque jamais la connexion.
+  }
+
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, token, {
     httpOnly: true,

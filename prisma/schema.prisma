@@ -229,6 +229,8 @@ model User {
   totpEnabledAt DateTime?
   // Sous-rôle de la console : null = propriétaire (tous les droits). Voir src/lib/console/permissions.ts.
   consoleSubRole ConsoleSubRole?
+  // Dernière connexion (mise à jour à chaque création de session).
+  lastLoginAt DateTime?
   // Console V1 : compte bloqué par le super admin. Refuse toute session.
   blockedAt    DateTime?
   employee     Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
@@ -781,4 +783,45 @@ model PlatformSetting {
   key       String   @id
   value     Json
   updatedAt DateTime @updatedAt
+}
+
+/// Score de santé d'une entreprise, calculé chaque jour (lot 5).
+model CompanyHealthDaily {
+  id         String   @id @default(cuid())
+  orgId      String
+  day        DateTime
+  score      Int
+  status     String
+  components Json
+  createdAt  DateTime @default(now())
+
+  @@unique([orgId, day])
+}
+
+/// Événement produit minimal. Aucune donnée personnelle : pas de nom, pas de téléphone, pas d'identifiant d'employé.
+model ProductEvent {
+  id         String   @id @default(cuid())
+  companyId  String?
+  userRole   String?
+  eventName  String
+  platform   String?
+  appVersion String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([eventName, createdAt])
+  @@index([companyId, createdAt])
+}
+
+/// Tâche de suivi du fondateur, éventuellement liée à une entreprise.
+model FounderTask {
+  id        String    @id @default(cuid())
+  title     String
+  companyId String?
+  dueDate   DateTime?
+  done      Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([done, dueDate])
 }
