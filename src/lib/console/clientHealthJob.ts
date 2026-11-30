@@ -1,7 +1,13 @@
 import { prisma } from "@/lib/prisma";
-import { computeClientHealth, regularityPct, type ClientComponents } from "./clientHealth";
+import { computeClientHealth, regularityPct, riskAlerts, type ClientComponents } from "./clientHealth";
+
+import { decryptDataUrl } from "@/lib/crypto";
 
 const DAY = 24 * 60 * 60 * 1000;
+const safeDecrypt = (v: string | null | undefined): string | null => {
+  if (!v) return null;
+  try { return decryptDataUrl(v); } catch { return null; }
+};
 const REAL_ORG = { isDemo: false, deletedAt: null, users: { none: { role: "SUPER_ADMIN" as const } } };
 const startOfUtcDay = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 
@@ -78,4 +84,34 @@ export async function loadClientHealthHistory(orgId: string, now: Date = new Dat
     orderBy: { day: "asc" },
     select: { day: true, score: true, status: true },
   });
+}
+
+/** Alertes de départ par entreprise, calculées à partir des données actuelles. */
+export async function loadRiskAlerts(now: Date = new Date()) {
+  const since14 = new Date(now.getTime() - 14 * DAY);
+  const since28 = new Date(now.getTime() - 28 * DAY);
+  const [orgs, subs, users, tickets, punches] = await Promise.all([
+    prisma.organization.findMany({ where: REAL_ORG, select: { id: true, name: true, createdAt: true, contactPhone: true, contactEmail: true, users: { where: { role: "ADMIN" }, take: 1, select: { phone: true, email: true } } } }),
+    prisma.subscription.findMany({ where: { org: REAL_ORG }, select: { orgId: true, status: true, currentPeriodEnd: true } }),
+    prisma.user.findMany({ where: { role: { in: ["ADMIN", "RESPONSABLE"] }, org: REAL_ORG }, select: { orgId: true, lastLoginAt: true } }),
+    prisma.ticket.findMany({ where: { status: { not: "CLOSED" }, org: REAL_ORG }, select: { orgId: true, createdAt: true } }),
+    prisma.attendance.findMany({ where: { timestamp: { gte: since28 }, org: REAL_ORG }, select: { orgId: true, timestamp: true } }),
+  ]);
+  return orgs.map((o) => {
+    const sub = subs.find((s) => s.orgId === o.id);
+    const lastLogin = users.filter((u) => u.orgId === o.id).map((u) => u.lastLoginAt).filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0];
+    const openTickets = tickets.filter((t) => t.orgId === o.id).map((t) => t.createdAt).sort((a, b) => a.getTime() - b.getTime());
+    const mine = punches.filter((p) => p.orgId === o.id);
+    const facts = {
+      punchesRecent: mine.filter((p) => p.timestamp >= since14).length,
+      punchesPrevious: mine.filter((p) => p.timestamp < since14).length,
+      daysSinceAdminLogin: lastLogin ? Math.floor((now.getTime() - lastLogin.getTime()) / DAY) : null,
+      paymentLateDays: sub && sub.status === "IMPAYE" && sub.currentPeriodEnd ? Math.max(0, Math.floor((now.getTime() - sub.currentPeriodEnd.getTime()) / DAY)) : 0,
+      oldestOpenTicketDays: openTickets[0] ? Math.floor((now.getTime() - openTickets[0].getTime()) / DAY) : null,
+      ageDays: Math.floor((now.getTime() - o.createdAt.getTime()) / DAY),
+    };
+    const alerts = riskAlerts(facts);
+    const admin = o.users[0];
+    return { orgId: o.id, name: o.name, alerts, phone: o.contactPhone ?? safeDecrypt(admin?.phone), email: o.contactEmail ?? safeDecrypt(admin?.email) };
+  }).filter((r) => r.alerts.length > 0);
 }

@@ -59,3 +59,36 @@ export function regularityPct(lastWeek: number, previousWeeks: number[]): number
   if (avg === 0) return null;
   return Math.min(100, Math.round((lastWeek / avg) * 100));
 }
+
+export type RiskFacts = {
+  /** Pointages des 14 derniers jours et des 14 jours d'avant. */
+  punchesRecent: number;
+  punchesPrevious: number;
+  /** Jours depuis la dernière connexion admin ou responsable (null = jamais). */
+  daysSinceAdminLogin: number | null;
+  /** Jours de retard de paiement (0 = à jour). */
+  paymentLateDays: number;
+  /** Plus ancien ticket non clôturé, en jours (null = aucun). */
+  oldestOpenTicketDays: number | null;
+  /** Ancienneté en jours (les alertes ne visent pas une entreprise tout juste créée). */
+  ageDays: number;
+};
+
+export type RiskAlert = "baisse_pointages" | "pas_de_connexion_admin" | "paiement_en_retard" | "ticket_non_resolu";
+
+/** Alertes de risque de départ. Seuils : baisse de plus de 30 %, 14 jours sans admin, retard de plus de 7 jours, ticket de plus de 5 jours. */
+export function riskAlerts(f: RiskFacts): RiskAlert[] {
+  const out: RiskAlert[] = [];
+  if (f.punchesPrevious > 0 && f.punchesRecent < f.punchesPrevious * 0.7) out.push("baisse_pointages");
+  if (f.ageDays > 14 && (f.daysSinceAdminLogin === null || f.daysSinceAdminLogin > 14)) out.push("pas_de_connexion_admin");
+  if (f.paymentLateDays > 7) out.push("paiement_en_retard");
+  if (f.oldestOpenTicketDays !== null && f.oldestOpenTicketDays > 5) out.push("ticket_non_resolu");
+  return out;
+}
+
+export const RISK_LABELS: Record<RiskAlert, string> = {
+  baisse_pointages: "Pointages en baisse de plus de 30 % sur 2 semaines",
+  pas_de_connexion_admin: "Aucun administrateur connecté depuis 14 jours",
+  paiement_en_retard: "Paiement en retard de plus de 7 jours",
+  ticket_non_resolu: "Ticket de support non résolu depuis plus de 5 jours",
+};

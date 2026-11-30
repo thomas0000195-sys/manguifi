@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { loadClientHealth, INACTIVITY_DAYS } from "@/lib/console/indicatorsData";
-import { loadLatestClientHealth } from "@/lib/console/clientHealthJob";
+import { loadLatestClientHealth, loadRiskAlerts } from "@/lib/console/clientHealthJob";
+import { RISK_LABELS, type RiskAlert } from "@/lib/console/clientHealth";
+import { prisma } from "@/lib/prisma";
+import { createFounderTaskAction, setFounderTaskDoneAction } from "@/app/actions/console-tasks";
+import ConsoleForm from "../entreprises/ConsoleForm";
+import { inputClass } from "../entreprises/formParts";
 import { whatsappRelanceLink } from "@/lib/console/indicators";
 
 function relanceMessage(name: string, reason: "inactive" | "unpaid") {
@@ -28,11 +33,67 @@ function RelanceLinks({ name, phone, email, reason }: { name: string; phone: str
 }
 
 export default async function ClientsPage() {
-  const [health, scores] = await Promise.all([loadClientHealth(), loadLatestClientHealth()]);
+  const [health, scores, risks, tasks] = await Promise.all([
+    loadClientHealth(),
+    loadLatestClientHealth(),
+    loadRiskAlerts(),
+    prisma.founderTask.findMany({ where: { done: false }, orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }], take: 50, select: { id: true, title: true, companyId: true, dueDate: true } }),
+  ]);
+  const riskMessage = (name: string, alert: RiskAlert) =>
+    alert === "pas_de_connexion_admin"
+      ? `Bonjour, c'est Manguifi. Nous n'avons pas vu d'administrateur connecté chez ${name} depuis un moment. Besoin d'aide ?`
+      : alert === "paiement_en_retard"
+        ? `Bonjour, c'est Manguifi. Votre abonnement pour ${name} est en retard de règlement. Pouvons-nous en parler ?`
+        : alert === "ticket_non_resolu"
+          ? `Bonjour, c'est Manguifi. Nous revenons vers ${name} au sujet de votre demande de support en attente.`
+          : `Bonjour, c'est Manguifi. Les pointages de ${name} ont baissé ces deux dernières semaines. Qu'est-ce qui pourrait vous aider ?`;
 
   return (
     <div className="space-y-6">
       <h1 className="text-xl font-bold">Santé des clients</h1>
+
+      <section className="rounded-2xl border border-border bg-surface p-4">
+        <h2 className="mb-1 font-semibold">Risques de départ</h2>
+        <p className="mb-3 text-xs text-muted">Une action par alerte : message WhatsApp ou e-mail prérempli, note et tâche de suivi.</p>
+        {risks.length === 0 ? <p className="text-sm text-muted">Aucun risque détecté.</p> : (
+          <ul className="space-y-4 text-sm">
+            {risks.map((r) => (
+              <li key={r.orgId} className="space-y-2 rounded-xl border border-border p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Link href={`/console/entreprises/${r.orgId}`} className="font-medium hover:underline">{r.name}</Link>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {r.alerts.map((a) => <span key={a} className="rounded-full bg-red-50 px-2 py-0.5 text-red-700">{RISK_LABELS[a]}</span>)}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {(() => {
+                    const wa = whatsappRelanceLink(r.phone, riskMessage(r.name, r.alerts[0]));
+                    return wa ? <a href={wa} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-border px-2 py-1 font-medium">WhatsApp</a> : <span className="text-muted">Pas de téléphone</span>;
+                  })()}
+                  <Link href={`/console/entreprises/${r.orgId}?onglet=notes`} className="rounded-lg border border-border px-2 py-1 font-medium">Ajouter une note</Link>
+                </div>
+                <ConsoleForm action={createFounderTaskAction} submitLabel="Créer la tâche de suivi" hidden={{ companyId: r.orgId }}>
+                  <input name="title" required minLength={3} defaultValue={`Suivi : ${r.name}`} className={inputClass} />
+                </ConsoleForm>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-surface p-4">
+        <h2 className="mb-3 font-semibold">Tâches de suivi ouvertes</h2>
+        {tasks.length === 0 ? <p className="text-sm text-muted">Aucune tâche ouverte.</p> : (
+          <ul className="divide-y divide-border text-sm">
+            {tasks.map((t) => (
+              <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span>{t.title}{t.dueDate ? ` · échéance ${t.dueDate.toLocaleDateString("fr-FR")}` : ""}</span>
+                <ConsoleForm action={setFounderTaskDoneAction} submitLabel="Marquer faite" hidden={{ id: t.id, done: "true" }} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="rounded-2xl border border-border bg-surface p-4">
         <h2 className="mb-1 font-semibold">Score de santé (le plus fragile en tête)</h2>

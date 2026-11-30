@@ -155,3 +155,24 @@ test("régularité : dernière semaine comparée à la moyenne, sans base = neut
   assert.equal(regularityPct(10, []), null);
   assert.equal(regularityPct(10, [0, 0]), null);
 });
+
+// --- Alertes de départ (lot 5) ---
+import { riskAlerts } from "../src/lib/console/clientHealth";
+
+test("alertes de départ : aucune pour une entreprise saine", () => {
+  assert.deepEqual(riskAlerts({ punchesRecent: 100, punchesPrevious: 100, daysSinceAdminLogin: 2, paymentLateDays: 0, oldestOpenTicketDays: null, ageDays: 200 }), []);
+});
+
+test("alertes de départ : chaque seuil déclenche sa propre alerte", () => {
+  const base = { punchesRecent: 100, punchesPrevious: 100, daysSinceAdminLogin: 2, paymentLateDays: 0, oldestOpenTicketDays: null, ageDays: 200 };
+  assert.deepEqual(riskAlerts({ ...base, punchesRecent: 60 }), ["baisse_pointages"]);
+  assert.deepEqual(riskAlerts({ ...base, daysSinceAdminLogin: 20 }), ["pas_de_connexion_admin"]);
+  assert.deepEqual(riskAlerts({ ...base, paymentLateDays: 8 }), ["paiement_en_retard"]);
+  assert.deepEqual(riskAlerts({ ...base, oldestOpenTicketDays: 6 }), ["ticket_non_resolu"]);
+});
+
+test("alertes de départ : seuils exacts, entreprise très jeune épargnée", () => {
+  const base = { punchesRecent: 70, punchesPrevious: 100, daysSinceAdminLogin: 14, paymentLateDays: 7, oldestOpenTicketDays: 5, ageDays: 200 };
+  assert.deepEqual(riskAlerts(base), []);
+  assert.deepEqual(riskAlerts({ ...base, daysSinceAdminLogin: null, ageDays: 5 }), []);
+});
