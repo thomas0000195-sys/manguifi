@@ -9,7 +9,7 @@ export type TicketFormState = { error?: string; success?: boolean };
 
 /** Un administrateur ouvre un ticket de support pour son entreprise. */
 export async function createTicketAction(_prev: TicketFormState, formData: FormData): Promise<TicketFormState> {
-  const user = await requireUser(["ADMIN"]);
+  const user = await requireUser(["ADMIN", "RESPONSABLE"]);
   const subject = String(formData.get("subject") ?? "").trim();
   const body = String(formData.get("body") ?? "").trim();
 

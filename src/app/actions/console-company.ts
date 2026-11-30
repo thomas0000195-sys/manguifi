@@ -210,6 +210,9 @@ export async function setSubscriptionAction(_prev: ConsoleCompanyState, formData
     founderOfferEndDate: founder && cycle === "MENSUEL" ? founderOfferEnd(before?.createdAt ?? now) : null,
     customMaxEmployees,
     customMaxSites,
+    // Changer la formule ou le cycle retire le code promo : il doit être réappliqué.
+    promoCode: null,
+    promoEndsAt: null,
   };
 
   const after = before

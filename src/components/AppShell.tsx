@@ -15,6 +15,7 @@ import {
   QrCode,
   Menu,
   X,
+  LifeBuoy,
 } from "lucide-react";
 import { useState } from "react";
 import { logoutAction } from "@/app/actions/auth";
@@ -30,6 +31,7 @@ const navItems = [
   { href: "/planning", label: "Planning", icon: Repeat },
   { href: "/rapports", label: "Rapports", icon: BarChart3 },
   { href: "/parametres", label: "Paramètres", icon: Settings },
+  { href: "/aide", label: "Aide", icon: LifeBuoy },
 ];
 
 const mobileItems = navItems.slice(0, 5);

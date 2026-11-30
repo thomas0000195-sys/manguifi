@@ -12,6 +12,7 @@ export type SubscriptionJobReport = {
   founderEnded: number;
   reminders: number;
   reminderFailures: number;
+  promoEnded: number;
 };
 
 /**
@@ -22,7 +23,7 @@ export type SubscriptionJobReport = {
  * L'accès limité ne dépend pas de cette tâche : il est calculé à partir des dates.
  */
 export async function runSubscriptionJob(now: Date = new Date()): Promise<SubscriptionJobReport> {
-  const report: SubscriptionJobReport = { trialsExpired: 0, unpaid: 0, founderEnded: 0, reminders: 0, reminderFailures: 0 };
+  const report: SubscriptionJobReport = { trialsExpired: 0, unpaid: 0, founderEnded: 0, reminders: 0, reminderFailures: 0, promoEnded: 0 };
 
   report.trialsExpired = (
     await prisma.subscription.updateMany({
@@ -80,6 +81,23 @@ export async function runSubscriptionJob(now: Date = new Date()): Promise<Subscr
     });
     if (sent) report.reminders++;
     else report.reminderFailures++;
+  }
+
+  // Fin de remise promo : retour au prix catalogue.
+  const promoEnded = await prisma.subscription.findMany({
+    where: { promoCode: { not: null }, promoEndsAt: { lt: now } },
+    select: { id: true, plan: true, billingCycle: true },
+  });
+  for (const sub of promoEnded) {
+    await prisma.subscription.update({
+      where: { id: sub.id },
+      data: {
+        promoCode: null,
+        promoEndsAt: null,
+        priceApplied: priceFor(sub.plan as PlanCodeValue, { cycle: sub.billingCycle, founder: false }),
+      },
+    });
+    report.promoEnded += 1;
   }
 
   return report;

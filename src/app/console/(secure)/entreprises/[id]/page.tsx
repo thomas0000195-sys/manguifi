@@ -18,6 +18,7 @@ import {
 } from "@/app/actions/console-company";
 import { suspendCompanyAction, reactivateCompanyAction } from "@/app/actions/console-actions";
 import { startViewAsAction } from "@/app/actions/console-viewas";
+import { applyPromoAction } from "@/app/actions/console-promo";
 import ConsoleForm from "../ConsoleForm";
 import { Field, inputClass } from "../formParts";
 
@@ -159,6 +160,7 @@ export default async function CompanyPage({
           <div className="rounded-2xl border border-border bg-surface p-4"><p className="text-xs text-muted">Équipes</p><p className="font-semibold">{c.team.teams}</p></div>
           <p className="col-span-2 text-sm text-muted md:col-span-4">
             Administrateur principal : {c.adminEmail}. Les coordonnées des employés ne sont pas affichées ici.
+            <br />Conditions acceptées : {c.adminTerms.version ? `version ${c.adminTerms.version}, le ${fmt(c.adminTerms.acceptedAt)}` : "pas encore acceptées"}.
           </p>
         </section>
       )}
@@ -229,6 +231,16 @@ export default async function CompanyPage({
               </div>
             </ConsoleForm>
           </section>
+
+          {sub && (
+            <section className="rounded-2xl border border-border bg-surface p-4">
+              <h2 className="mb-1 font-semibold">Code promo</h2>
+              <p className="mb-3 text-xs text-muted">{sub.promoCode ? `Code ${sub.promoCode} appliqué jusqu'au ${fmt(sub.promoEndsAt)}.` : "Aucun code appliqué."}</p>
+              <ConsoleForm action={applyPromoAction} submitLabel="Appliquer le code" hidden={hidden}>
+                <Field label="Code"><input name="code" required className={inputClass} /></Field>
+              </ConsoleForm>
+            </section>
+          )}
 
           {sub && (
             <section className="rounded-2xl border border-border bg-surface p-4">

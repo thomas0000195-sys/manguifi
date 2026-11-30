@@ -123,3 +123,28 @@ test("dérogation : n'enlève pas le blocage d'un abonnement impayé", () => {
   const a = computeAccess(sub({ status: "IMPAYE" }), NOW, { employees: 5, sites: 1 });
   assert.equal(a.limited, true);
 });
+
+// --- Codes promo (lot 3) ---
+import { discountedPrice, promoRefusal, promoValueRefusal } from "../src/lib/console/promo";
+
+test("promo : remise en pourcentage et en FCFA, sans descendre sous zéro", () => {
+  assert.equal(discountedPrice(30000, "PERCENT", 10), 27000);
+  assert.equal(discountedPrice(30000, "FIXED", 5000), 25000);
+  assert.equal(discountedPrice(3000, "FIXED", 5000), 0);
+});
+
+test("promo : refus si inactif, expiré, épuisé ou formule non concernée", () => {
+  const base = { active: true, validUntil: null, maxUses: null, usesCount: 0, plans: [] as string[] };
+  assert.equal(promoRefusal(base, "BASIC", NOW), null);
+  assert.notEqual(promoRefusal({ ...base, active: false }, "BASIC", NOW), null);
+  assert.notEqual(promoRefusal({ ...base, validUntil: days(-1) }, "BASIC", NOW), null);
+  assert.notEqual(promoRefusal({ ...base, maxUses: 2, usesCount: 2 }, "BASIC", NOW), null);
+  assert.notEqual(promoRefusal({ ...base, plans: ["PREMIUM"] }, "BASIC", NOW), null);
+  assert.equal(promoRefusal({ ...base, plans: ["PREMIUM"] }, "PREMIUM", NOW), null);
+});
+
+test("promo : pourcentage plafonné à 50 %, montant strictement positif", () => {
+  assert.equal(promoValueRefusal("PERCENT", 50), null);
+  assert.notEqual(promoValueRefusal("PERCENT", 51), null);
+  assert.notEqual(promoValueRefusal("FIXED", 0), null);
+});

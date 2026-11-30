@@ -6,7 +6,7 @@ import ConsoleForm from "@/app/console/(secure)/entreprises/ConsoleForm";
 const STATUS_LABELS = { OPEN: "Ouvert", IN_PROGRESS: "En cours", CLOSED: "Clôturé" } as const;
 
 export default async function AidePage() {
-  const user = await requireUser(["ADMIN"]);
+  const user = await requireUser(["ADMIN", "RESPONSABLE"]);
   const tickets = await prisma.ticket.findMany({
     where: { orgId: user.orgId },
     orderBy: { createdAt: "desc" },

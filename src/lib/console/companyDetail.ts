@@ -13,7 +13,7 @@ export async function getCompanyDetail(id: string) {
   const org = await prisma.organization.findUnique({
     where: { id },
     include: {
-      users: { where: { role: "ADMIN" }, take: 1, select: { email: true } },
+      users: { where: { role: "ADMIN" }, take: 1, select: { email: true, termsVersion: true, termsAcceptedAt: true } },
       subscription: true,
       companyNotes: { orderBy: { createdAt: "desc" }, take: 50, select: { id: true, body: true, createdAt: true, authorId: true } },
       sites: { orderBy: { name: "asc" }, select: { id: true, name: true, address: true, radiusMeters: true, active: true } },
@@ -70,6 +70,7 @@ export async function getCompanyDetail(id: string) {
       sector: org.sector,
     },
     adminEmail: admin?.email ? maskEmailAddress(decryptDataUrlForDisplay(admin.email)) : "—",
+    adminTerms: { version: admin?.termsVersion ?? null, acceptedAt: admin?.termsAcceptedAt ?? null },
     team: { admins, responsables, activeEmployees, teams: org._count.teams },
     sites: org.sites,
     siteCount: org._count.sites,
