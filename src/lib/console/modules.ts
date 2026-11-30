@@ -31,6 +31,7 @@ export const CONSOLE_MODULES: ConsoleModule[] = [
   { key: "communication", label: "Communication", href: "/console/communication", step: null, roles: ["SUPER_ADMIN"], area: "owner" },
   { key: "tickets", label: "Tickets", href: "/console/tickets", step: null, roles: ["SUPER_ADMIN"], area: "support" },
   { key: "promos", label: "Codes promo", href: "/console/promos", step: null, roles: ["SUPER_ADMIN"], area: "billing" },
+  { key: "finances", label: "Finances", href: "/console/finances", step: null, roles: ["SUPER_ADMIN"], area: "owner" },
   { key: "team", label: "Équipe", href: "/console/equipe", step: null, roles: ["SUPER_ADMIN"], area: "owner" },
 ];
 

@@ -706,3 +706,79 @@ model PromoCode {
   createdById    String
   createdAt      DateTime  @default(now())
 }
+
+enum ExpenseCategory {
+  HEBERGEMENT
+  BASE_DE_DONNEES
+  EMAIL
+  MESSAGERIE
+  DOMAINE
+  STORES
+  PAIEMENT
+  MARKETING
+  JURIDIQUE
+  AUTRE
+}
+
+enum ExpenseFrequency {
+  MENSUELLE
+  ANNUELLE
+  PONCTUELLE
+}
+
+enum ExpenseCurrency {
+  XOF
+  EUR
+  USD
+}
+
+/// Charge de la plateforme Manguifi (hébergement, outils, stores, commissions...).
+model PlatformExpense {
+  id             String           @id @default(cuid())
+  label          String
+  category       ExpenseCategory
+  amountFcfa     Int
+  currencyOrigin ExpenseCurrency  @default(XOF)
+  amountOrigin   Int?
+  frequency      ExpenseFrequency
+  startDate      DateTime
+  endDate        DateTime?
+  nextDueDate    DateTime?
+  notes          String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([nextDueDate])
+}
+
+/// Objectif mensuel saisi par le fondateur (un indicateur, une valeur cible, un mois).
+model FounderGoal {
+  id        String   @id @default(cuid())
+  indicator String
+  target    Int
+  month     String
+  createdAt DateTime @default(now())
+
+  @@unique([indicator, month])
+}
+
+/// Instantané quotidien des indicateurs de plateforme. Une ligne par jour, calculée à 02 h.
+model MetricSnapshot {
+  day              DateTime @id
+  mrr              Int
+  payingCompanies  Int
+  trialCompanies   Int
+  activeEmployees  Int
+  punchesDay       Int
+  collectedDay     Int
+  newCompanies     Int
+  churnedCompanies Int
+  createdAt        DateTime @default(now())
+}
+
+/// Réglages de la plateforme (clé / valeur JSON) : taux de change, TVA, résumé, scénarios.
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
