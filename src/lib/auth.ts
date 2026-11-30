@@ -120,9 +120,11 @@ export async function getSession(): Promise<SessionPayload | null> {
   // être traitée comme une session invalide.
   const key = getSecretKey();
   let session: SessionPayload;
+  let issuedAtMs = 0;
   try {
     const { payload } = await jwtVerify(token, key);
     session = payload as unknown as SessionPayload;
+    issuedAtMs = typeof payload.iat === "number" ? payload.iat * 1000 : 0;
   } catch {
     return null;
   }
@@ -137,10 +139,12 @@ export async function getSession(): Promise<SessionPayload | null> {
       passwordHash: true,
       blockedAt: true,
       employee: { select: { status: true } },
-      org: { select: { suspendedAt: true, deletedAt: true } },
+      org: { select: { suspendedAt: true, deletedAt: true, sessionsRevokedAt: true } },
     },
   });
   if (!account) return null;
+  // Révocation d'urgence : une session émise avant la révocation de l'entreprise n'est plus acceptée.
+  if (account.org?.sessionsRevokedAt && issuedAtMs < account.org.sessionsRevokedAt.getTime()) return null;
   // Console V1 : compte bloqué, entreprise suspendue ou archivée = aucune session utilisable.
   if (account.blockedAt || account.org?.suspendedAt || account.org?.deletedAt) return null;
   if (!session.cv || session.cv !== credentialFingerprint(account.passwordHash)) return null;

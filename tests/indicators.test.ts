@@ -218,3 +218,23 @@ test("secteurs : conversion, MRR moyen, effectif moyen, secteur vide regroupé",
 test("mois : ajout de mois au libellé AAAA-MM", () => {
   assert.equal(addMonths("2026-11", 3), "2027-02");
 });
+
+// --- Sécurité agrégée (lot 6) ---
+import { fraudByCompany } from "../src/lib/console/security";
+
+test("fraude : appareil partagé, positions identiques et séries détectés par entreprise", () => {
+  const t = (s: number) => new Date(Date.UTC(2026, 11, 1, 9, 0, s));
+  const rows = [
+    { orgId: "a", employeeId: "e1", deviceFingerprint: "d1", latitude: 14.7, longitude: -17.4, timestamp: t(0) },
+    { orgId: "a", employeeId: "e2", deviceFingerprint: "d1", latitude: 14.7, longitude: -17.4, timestamp: t(100) },
+    { orgId: "a", employeeId: "e3", deviceFingerprint: "d2", latitude: 14.7, longitude: -17.4, timestamp: t(200) },
+    { orgId: "a", employeeId: "e1", deviceFingerprint: "d3", latitude: 14.7, longitude: -17.4, timestamp: t(5) },
+    { orgId: "b", employeeId: "x1", deviceFingerprint: "d9", latitude: null, longitude: null, timestamp: t(0) },
+  ];
+  const r = fraudByCompany(rows);
+  const a = r.find((x) => x.orgId === "a");
+  assert.equal(a?.sharedDevices, 1);
+  assert.equal(a?.samePositionGroups, 1);
+  assert.equal(a?.bursts, 1);
+  assert.equal(r.find((x) => x.orgId === "b")?.level, "faible");
+});

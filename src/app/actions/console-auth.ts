@@ -7,6 +7,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { logAudit } from "@/lib/audit";
 import { clearPreAuth, readPreAuth, setConsoleSession, setPreAuth } from "@/lib/console/session";
 import { checkTotp, newTotpSecret, totpQrDataUrl } from "@/lib/console/totp";
+import { recordConsoleLogin } from "@/lib/console/loginHistory";
 import { redirect } from "next/navigation";
 
 export type ConsoleStep = { error?: string; step?: "code" | "totp" | "enroll"; email?: string; qr?: string; secret?: string };
@@ -58,6 +59,7 @@ export async function verifyConsoleCodeAction(_prev: ConsoleStep, formData: Form
   if (process.env.CONSOLE_TOTP_REQUIRED === "false") {
     await clearPreAuth();
     await setConsoleSession(user.id);
+    await recordConsoleLogin(user.id);
     await logAudit({
       orgId: user.orgId,
       userId: user.id,
@@ -109,6 +111,7 @@ export async function verifyConsoleTotpAction(_prev: ConsoleStep, formData: Form
 
   await clearPreAuth();
   await setConsoleSession(user.id);
+    await recordConsoleLogin(user.id);
   await logAudit({
     orgId: user.orgId,
     userId: user.id,
