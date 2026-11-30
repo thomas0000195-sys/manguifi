@@ -853,3 +853,47 @@ model ReleaseNote {
 
   @@index([publishedAt])
 }
+
+enum ProspectStage {
+  A_CONTACTER
+  CONTACTE
+  DEMO_PLANIFIEE
+  DEMO_FAITE
+  ESSAI
+  GAGNE
+  PERDU
+}
+
+enum ProspectSource {
+  BOUCHE_A_OREILLE
+  LINKEDIN
+  TERRAIN
+  PARRAINAGE
+  PARTENAIRE
+  SITE_WEB
+}
+
+/// Prospect commercial. Les coordonnées de contact sont chiffrées.
+model Prospect {
+  id            String         @id @default(cuid())
+  companyName   String
+  sector        String?
+  city          String?
+  sizeEstimate  Int?
+  contactName   String?
+  contactPhone  String?
+  contactEmail  String?
+  source        ProspectSource @default(TERRAIN)
+  stage         ProspectStage  @default(A_CONTACTER)
+  planWanted    String?
+  monthlyValue  Int?
+  nextAction    String?
+  nextActionAt  DateTime?
+  lostReason    String?
+  notes         String?
+  companyId     String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([stage, nextActionAt])
+}
