@@ -91,6 +91,7 @@ export async function listCompanies(params: { q: string; status: string; archive
   const orgs = await prisma.organization.findMany({
     where: {
       isDemo: false,
+      users: { none: { role: "SUPER_ADMIN" } },
       deletedAt: params.archived ? { not: null } : null,
       ...(params.q ? { name: { contains: params.q, mode: "insensitive" } } : {}),
       ...(params.status === "suspended" ? { suspendedAt: { not: null } } : params.status === "active" ? { suspendedAt: null } : {}),

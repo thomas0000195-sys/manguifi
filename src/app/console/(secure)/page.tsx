@@ -25,9 +25,9 @@ export default async function ConsoleDashboardPage() {
   const [biz, health, payingCompanies, activeEmployees, punchesToday, unresolved] = await Promise.all([
     loadBusinessIndicators(now),
     loadClientHealth(now),
-    prisma.subscription.count({ where: { status: "ACTIF", org: { deletedAt: null, isDemo: false } } }),
-    prisma.employee.count({ where: { status: "ACTIF", org: { isDemo: false, deletedAt: null } } }),
-    prisma.attendance.count({ where: { timestamp: { gte: startOfDay }, org: { isDemo: false, deletedAt: null } } }),
+    prisma.subscription.count({ where: { status: "ACTIF", org: { deletedAt: null, isDemo: false, users: { none: { role: "SUPER_ADMIN" } } } } }),
+    prisma.employee.count({ where: { status: "ACTIF", org: { isDemo: false, deletedAt: null, users: { none: { role: "SUPER_ADMIN" } } } } }),
+    prisma.attendance.count({ where: { timestamp: { gte: startOfDay }, org: { isDemo: false, deletedAt: null, users: { none: { role: "SUPER_ADMIN" } } } } }),
     prisma.errorLog.count({ where: { status: { not: "RESOLVED" } } }),
   ]);
 

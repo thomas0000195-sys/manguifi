@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { recordHeartbeat } from "@/lib/console/heartbeat";
+import { runSubscriptionJob } from "@/lib/console/subscriptionJob";
 import { logError } from "@/lib/console/errors";
 import { checkCronAuth } from "@/lib/cron-auth";
 import { buildOrgBackup } from "@/lib/backup/orgBackup";
@@ -103,6 +104,16 @@ export async function GET(req: NextRequest) {
   const started = Date.now();
   try {
     const res = await runBackup(req);
+    // La tâche des abonnements tourne avec la sauvegarde nocturne : le projet ne dispose que de deux tâches planifiées.
+    if (res.ok) {
+      const subStarted = Date.now();
+      try {
+        await runSubscriptionJob();
+        await recordHeartbeat("abonnements", "ok", Date.now() - subStarted);
+      } catch (err) {
+        await recordHeartbeat("abonnements", "error", Date.now() - subStarted, err instanceof Error ? err.message : "erreur inconnue");
+      }
+    }
     await recordHeartbeat("backup", res.ok ? "ok" : "error", Date.now() - started, res.ok ? undefined : "HTTP " + res.status);
     if (!res.ok) await logError({ severity: "error", source: "cron", message: "Tâche backup en échec (HTTP " + res.status + ")", route: req.nextUrl.pathname });
     return res;

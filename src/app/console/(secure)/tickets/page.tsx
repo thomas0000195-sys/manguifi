@@ -8,7 +8,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const filter = sp.statut && sp.statut in STATUS_LABELS ? (sp.statut as keyof typeof STATUS_LABELS) : undefined;
   const tickets = await prisma.ticket.findMany({
-    where: { ...(filter ? { status: filter } : { status: { not: "CLOSED" } }), org: { isDemo: false } },
+    where: { ...(filter ? { status: filter } : { status: { not: "CLOSED" } }), org: { isDemo: false, users: { none: { role: "SUPER_ADMIN" } } } },
     orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
     take: 200,
     select: { id: true, subject: true, status: true, priority: true, createdAt: true, org: { select: { name: true } } },

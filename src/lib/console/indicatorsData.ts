@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { decryptDataUrl } from "@/lib/crypto";
 import {
   computeMrr,
   computeArr,
@@ -17,7 +18,8 @@ const DAY = 24 * 60 * 60 * 1000;
 export const INACTIVITY_DAYS = 3;
 
 /** Hors démo et hors archives : seules les entreprises réelles comptent. */
-const REAL_ORG = { isDemo: false, deletedAt: null } as const;
+// Hors démo, hors archives, hors organisation interne (celle du propriétaire de la console).
+const REAL_ORG = { isDemo: false, deletedAt: null, users: { none: { role: "SUPER_ADMIN" } } } as const;
 
 export async function loadBusinessIndicators(now: Date = new Date()) {
   const subs = await prisma.subscription.findMany({
@@ -80,6 +82,7 @@ export async function loadClientHealth(now: Date = new Date()) {
       createdAt: true,
       contactPhone: true,
       contactEmail: true,
+      users: { where: { role: "ADMIN" }, take: 1, select: { phone: true, email: true } },
       subscription: { select: { status: true, priceApplied: true, billingCycle: true } },
       attendances: { orderBy: { timestamp: "desc" }, take: 1, select: { timestamp: true } },
     },
@@ -96,13 +99,12 @@ export async function loadClientHealth(now: Date = new Date()) {
       id: o.id,
       name: o.name,
       lastPunch: o.attendances[0]?.timestamp ?? null,
-      contactPhone: o.contactPhone,
-      contactEmail: o.contactEmail,
+      ...relanceContact(o),
     }));
 
   const unpaid = orgs
     .filter((o) => o.subscription?.status === "IMPAYE")
-    .map((o) => ({ id: o.id, name: o.name, contactPhone: o.contactPhone, contactEmail: o.contactEmail }));
+    .map((o) => ({ id: o.id, name: o.name, ...relanceContact(o) }));
 
   return { inactive, unpaid };
 }
@@ -131,4 +133,29 @@ export async function loadFunnel() {
   });
 
   return { counts: funnelCounts(items.map((i) => i.done)), total: items.length, blocked: items.filter((i) => i.blockedAt) };
+}
+
+function safeDecrypt(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    return decryptDataUrl(value);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Coordonnées de relance : celles de l'entreprise, sinon celles de son administrateur.
+ * Utilisées uniquement pour les liens de relance (WhatsApp, e-mail), jamais affichées en clair.
+ */
+export function relanceContact(o: {
+  contactPhone: string | null;
+  contactEmail: string | null;
+  users?: { phone: string | null; email: string | null }[];
+}): { contactPhone: string | null; contactEmail: string | null } {
+  const admin = o.users?.[0];
+  return {
+    contactPhone: o.contactPhone ?? safeDecrypt(admin?.phone) ?? null,
+    contactEmail: o.contactEmail ?? safeDecrypt(admin?.email) ?? null,
+  };
 }

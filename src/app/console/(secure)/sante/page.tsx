@@ -8,7 +8,7 @@ async function loadAnomalies() {
   const since7 = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const grouped = await prisma.attendance.groupBy({
     by: ["orgId", "anomalyType"],
-    where: { isAnomaly: true, timestamp: { gte: since7 }, org: { isDemo: false } },
+    where: { isAnomaly: true, timestamp: { gte: since7 }, org: { isDemo: false, users: { none: { role: "SUPER_ADMIN" } } } },
     _count: { _all: true },
     orderBy: { _count: { orgId: "desc" } },
     take: 100,

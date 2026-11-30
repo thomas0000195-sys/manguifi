@@ -203,7 +203,7 @@ export default async function CompanyPage({
           </section>
 
           <section className="rounded-2xl border border-border bg-surface p-4">
-            <h2 className="mb-3 font-semibold">Formule</h2>
+            <h2 className="mb-3 font-semibold">Changer la formule</h2>
             <ConsoleForm action={setSubscriptionAction} submitLabel="Appliquer la formule" hidden={hidden}>
               <Field label="Formule">
                 <select name="plan" defaultValue={sub?.plan ?? "BASIC"} className={inputClass}>

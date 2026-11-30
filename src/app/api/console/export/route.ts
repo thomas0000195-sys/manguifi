@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
 
   if (type === "entreprises") {
     const orgs = await prisma.organization.findMany({
-      where: { isDemo: false, ...range("createdAt") },
+      where: { isDemo: false, users: { none: { role: "SUPER_ADMIN" } }, ...range("createdAt") },
       orderBy: { createdAt: "desc" },
       include: { subscription: true, _count: { select: { employees: true, sites: true } } },
     });
@@ -85,7 +85,7 @@ export async function GET(req: NextRequest) {
     ws.getColumn("createdAt").numFmt = DATE_FMT;
   } else if (type === "abonnements") {
     const subs = await prisma.subscription.findMany({
-      where: { ...(from || to ? { updatedAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}) },
+      where: { org: { users: { none: { role: "SUPER_ADMIN" } } }, ...(from || to ? { updatedAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}) },
       orderBy: { updatedAt: "desc" },
       include: { org: { select: { name: true } } },
     });
@@ -119,7 +119,7 @@ export async function GET(req: NextRequest) {
     ws.getColumn("periodEnd").numFmt = DATE_FMT;
   } else if (type === "paiements") {
     const payments = await prisma.payment.findMany({
-      where: { ...range("paidAt") },
+      where: { ...range("paidAt"), subscription: { org: { users: { none: { role: "SUPER_ADMIN" } } } } },
       orderBy: { paidAt: "desc" },
       include: { subscription: { include: { org: { select: { name: true } } } } },
     });
