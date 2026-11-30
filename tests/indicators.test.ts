@@ -254,3 +254,24 @@ test("version minimale : comparaison composante par composante", () => {
   assert.equal(versionLower("2.0.0", "1.9.9"), false);
   assert.equal(versionLower("1.0", "1.0.0"), false);
 });
+
+// --- Baromètre (lot 6.4) ---
+import { punctualityBarometer, mondayGap } from "../src/lib/console/barometer";
+
+test("baromètre : aucun groupe publié avec moins de 5 entreprises", () => {
+  const rows = [1, 2, 3].map((i) => ({ orgId: "o" + i, sector: "restaurant", weekday: 1, hour: 9, month: "2026-11", late: i === 1 }));
+  const b = punctualityBarometer(rows);
+  assert.equal(b.bySector[0].rate, null);
+  assert.equal(b.total[0].companies, 3);
+});
+
+test("baromètre : taux de ponctualité et écart du lundi quand le groupe est publiable", () => {
+  const rows = [1, 2, 3, 4, 5].flatMap((i) => [
+    { orgId: "o" + i, sector: "ecole", weekday: 1, hour: 8, month: "2026-11", late: i <= 2 }, // lundi : 3/5 à l'heure
+    { orgId: "o" + i, sector: "ecole", weekday: 2, hour: 8, month: "2026-11", late: false }, // mardi : 5/5
+  ]);
+  const b = punctualityBarometer(rows);
+  assert.equal(b.byWeekday.find((r) => r.key === "lundi")?.rate, 60);
+  assert.equal(b.total[0].rate, 80);
+  assert.equal(mondayGap(b.byWeekday, b.total), -20);
+});
