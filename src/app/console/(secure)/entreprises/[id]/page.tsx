@@ -19,6 +19,7 @@ import {
 import { suspendCompanyAction, reactivateCompanyAction } from "@/app/actions/console-actions";
 import { startViewAsAction } from "@/app/actions/console-viewas";
 import { applyPromoAction } from "@/app/actions/console-promo";
+import { loadClientHealthHistory } from "@/lib/console/clientHealthJob";
 import ConsoleForm from "../ConsoleForm";
 import { Field, inputClass } from "../formParts";
 
@@ -53,6 +54,7 @@ export default async function CompanyPage({
   const { id } = await params;
   const sp = await searchParams;
   const c = await getCompanyDetail(id);
+  const healthHistory = c ? await loadClientHealthHistory(id) : [];
   if (!c) notFound();
 
   const tab = TABS.some((t) => t.key === sp.onglet) ? sp.onglet! : "infos";
@@ -366,7 +368,14 @@ export default async function CompanyPage({
           <div className="rounded-2xl border border-border bg-surface p-4"><p className="text-xs text-muted">Pointages (30 j)</p><p className="font-semibold">{c.activity.punches30}</p></div>
           <div className="rounded-2xl border border-border bg-surface p-4"><p className="text-xs text-muted">Dernier pointage</p><p className="font-semibold">{c.activity.lastPunch ? c.activity.lastPunch.toLocaleString("fr-FR") : "aucun"}</p></div>
           <p className="col-span-2 text-sm text-muted md:col-span-3">
-            La dernière connexion d&apos;un administrateur n&apos;est pas encore enregistrée.
+            Score de santé sur 30 jours (vert 70 et plus, orange 40 à 69, rouge moins de 40).
+            {healthHistory.length === 0 ? (
+              <span className="block pt-2">Pas encore de score pour cette entreprise.</span>
+            ) : (
+              <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="mt-3 h-32 w-full" role="img" aria-label="Score de santé sur 30 jours">
+                <polyline fill="none" strokeWidth="1.5" className="stroke-navy-700" points={healthHistory.map((h, i) => `${(i / Math.max(1, healthHistory.length - 1)) * 100},${40 - (h.score / 100) * 38}`).join(" ")} />
+              </svg>
+            )}
           </p>
         </section>
       )}

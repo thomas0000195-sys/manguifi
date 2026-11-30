@@ -126,3 +126,32 @@ test("tranche de 15 minutes", () => {
   assert.equal(quarterOfDay(new Date("2026-12-01T09:31:00Z")), 38);
   assert.equal(quarterOfDay(new Date("2026-12-01T23:59:00Z")), 95);
 });
+
+// --- Santé client (lot 5) ---
+import { computeClientHealth, clientStatus, regularityPct } from "../src/lib/console/clientHealth";
+
+test("santé client : entreprise saine = vert", () => {
+  const r = computeClientHealth({ coverage: 100, regularity: 100, daysSinceAdminLogin: 1, payment: "ok", incidents30: 0, ageDays: 200 });
+  assert.equal(r.score, 100);
+  assert.equal(r.status, "vert");
+});
+
+test("santé client : entreprise à l'abandon = rouge", () => {
+  const r = computeClientHealth({ coverage: 0, regularity: 0, daysSinceAdminLogin: 60, payment: "retard", incidents30: 5, ageDays: 200 });
+  assert.equal(r.status, "rouge");
+  assert.ok(r.score < 40);
+});
+
+test("santé client : statuts aux seuils 70 et 40", () => {
+  assert.equal(clientStatus(70), "vert");
+  assert.equal(clientStatus(69), "orange");
+  assert.equal(clientStatus(40), "orange");
+  assert.equal(clientStatus(39), "rouge");
+});
+
+test("régularité : dernière semaine comparée à la moyenne, sans base = neutre", () => {
+  assert.equal(regularityPct(50, [100, 100, 100, 100]), 50);
+  assert.equal(regularityPct(200, [100]), 100);
+  assert.equal(regularityPct(10, []), null);
+  assert.equal(regularityPct(10, [0, 0]), null);
+});

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { loadBusinessIndicators } from "./indicatorsData";
 import { getConsoleSettings } from "./settings";
 import { runSubscriptionJob } from "./subscriptionJob";
+import { computeAllClientHealth } from "./clientHealthJob";
 import { sendFounderSummaryEmail } from "@/lib/email";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -60,8 +61,10 @@ export async function runDailyJob(now: Date = new Date()) {
   // Les abonnements passent d'abord : le résumé et l'instantané reflètent l'état à jour.
   const subscriptions = await runSubscriptionJob(now);
   await takeSnapshot(now);
+  // Santé de chaque entreprise cliente (lot 5), enregistrée chaque jour.
+  const health = await computeAllClientHealth(now);
   const settings = await getConsoleSettings();
-  if (!settings.summary.enabled) return { subscriptions, snapshot: true, summary: "désactivé" as const };
+  if (!settings.summary.enabled) return { subscriptions, health: health.length, snapshot: true, summary: "désactivé" as const };
   const weekly = now.getUTCDay() === 1 && settings.summary.weekly;
   const to = settings.summary.email ?? process.env.FOUNDER_EMAIL ?? process.env.SUPPORT_EMAIL ?? "contact@manguifi.tech";
   const { subject, text } = await buildSummary(now, weekly);
