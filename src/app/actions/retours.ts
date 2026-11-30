@@ -5,11 +5,9 @@ import { requireUser } from "@/lib/guard";
 import { requireConsoleUser } from "@/lib/console/guard";
 import { logConsoleAudit } from "@/lib/console/consoleAudit";
 import { revalidatePath } from "next/cache";
+import { CANCEL_REASONS, FEATURE_STATUSES } from "@/lib/console/enums";
 
 export type RetourState = { error?: string; success?: boolean };
-
-export const CANCEL_REASONS = ["PRIX", "COMPLEXITE", "FONCTIONNALITE_MANQUANTE", "CONCURRENT", "FERMETURE", "AUTRE"] as const;
-export const FEATURE_STATUSES = ["A_L_ETUDE", "PREVUE", "LIVREE"] as const;
 
 /** Résiliation d'un abonnement. Le motif est obligatoire et alimente les statistiques. */
 export async function cancelSubscriptionAction(_prev: RetourState, formData: FormData): Promise<RetourState> {

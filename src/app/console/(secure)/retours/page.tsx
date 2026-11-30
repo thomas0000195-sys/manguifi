@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { requireConsoleUser } from "@/lib/console/guard";
 import { prisma } from "@/lib/prisma";
 import { npsScore } from "@/lib/console/segments";
-import { CANCEL_REASONS, FEATURE_STATUSES, cancelSubscriptionAction, setFeatureStatusAction } from "@/app/actions/retours";
+import { cancelSubscriptionAction, setFeatureStatusAction } from "@/app/actions/retours";
+import { CANCEL_REASONS, FEATURE_STATUSES } from "@/lib/console/enums";
 import ConsoleForm from "../entreprises/ConsoleForm";
 import { Field, inputClass } from "../entreprises/formParts";
 

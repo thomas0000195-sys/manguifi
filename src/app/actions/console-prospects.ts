@@ -7,11 +7,10 @@ import { encryptDataUrl, decryptDataUrl } from "@/lib/crypto";
 import { isPlausibleEmail } from "@/lib/email";
 import { createCompanyAction } from "./console-company";
 import { revalidatePath } from "next/cache";
+import { PROSPECT_STAGES, PROSPECT_SOURCES } from "@/lib/console/enums";
 
 export type ProspectState = { error?: string; success?: boolean; message?: string };
 
-export const PROSPECT_STAGES = ["A_CONTACTER", "CONTACTE", "DEMO_PLANIFIEE", "DEMO_FAITE", "ESSAI", "GAGNE", "PERDU"] as const;
-export const PROSPECT_SOURCES = ["BOUCHE_A_OREILLE", "LINKEDIN", "TERRAIN", "PARRAINAGE", "PARTENAIRE", "SITE_WEB"] as const;
 const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
 /** Ajoute un prospect. Les coordonnées de contact sont chiffrées. */

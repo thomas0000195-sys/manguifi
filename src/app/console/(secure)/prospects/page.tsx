@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { requireConsoleUser } from "@/lib/console/guard";
 import { prisma } from "@/lib/prisma";
 import { decryptDataUrl } from "@/lib/crypto";
-import { createProspectAction, updateProspectAction, convertProspectAction, PROSPECT_STAGES, PROSPECT_SOURCES } from "@/app/actions/console-prospects";
+import { createProspectAction, updateProspectAction, convertProspectAction } from "@/app/actions/console-prospects";
+import { PROSPECT_STAGES, PROSPECT_SOURCES } from "@/lib/console/enums";
 import ConsoleForm from "../entreprises/ConsoleForm";
 import { Field, inputClass } from "../entreprises/formParts";
 
