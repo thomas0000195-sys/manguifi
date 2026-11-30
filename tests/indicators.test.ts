@@ -88,3 +88,41 @@ test("relance WhatsApp : pas de numéro, pas de lien", () => {
   assert.equal(whatsappRelanceLink(null, "x"), null);
   assert.equal(whatsappRelanceLink("12", "x"), null);
 });
+
+// --- Cockpit (lot 4) ---
+import { computeHealthScore, componentScores, changePct, goalProgress, quarterOfDay } from "../src/lib/console/cockpit";
+
+test("score de santé : composantes neutres à 50, incidents à 100, score moyen 55", () => {
+  const r = computeHealthScore({ mrrGrowthPct: null, retentionPct: null, collectionPct: null, activationPct: null, criticalIncidents: 0 });
+  assert.equal(componentScores({ mrrGrowthPct: null, retentionPct: null, collectionPct: null, activationPct: null, criticalIncidents: 0 }).growth, 50);
+  assert.equal(r.score, 55);
+});
+
+test("score de santé : bornes et incidents critiques", () => {
+  const best = computeHealthScore({ mrrGrowthPct: 50, retentionPct: 100, collectionPct: 100, activationPct: 100, criticalIncidents: 0 });
+  assert.equal(best.score, 100);
+  const worst = computeHealthScore({ mrrGrowthPct: -50, retentionPct: 0, collectionPct: 0, activationPct: 0, criticalIncidents: 10 });
+  assert.equal(worst.score, 0);
+  assert.equal(componentScores({ mrrGrowthPct: 0, retentionPct: 0, collectionPct: 0, activationPct: 0, criticalIncidents: 3 }).incidents, 40);
+});
+
+test("évolution : pourcentage, absent si pas de référence", () => {
+  assert.equal(changePct(120, 100), 20);
+  assert.equal(changePct(80, 100), -20);
+  assert.equal(changePct(10, null), null);
+  assert.equal(changePct(10, 0), null);
+});
+
+test("objectif : pourcentage atteint et projection de fin de mois", () => {
+  const g = goalProgress(150000, 300000, 15, 30);
+  assert.equal(g.percent, 50);
+  assert.equal(g.projected, 300000);
+  assert.equal(g.onTrack, true);
+  assert.equal(goalProgress(100000, 300000, 15, 30).onTrack, false);
+});
+
+test("tranche de 15 minutes", () => {
+  assert.equal(quarterOfDay(new Date("2026-12-01T00:00:00Z")), 0);
+  assert.equal(quarterOfDay(new Date("2026-12-01T09:31:00Z")), 38);
+  assert.equal(quarterOfDay(new Date("2026-12-01T23:59:00Z")), 95);
+});
