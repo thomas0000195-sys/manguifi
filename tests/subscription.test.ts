@@ -104,3 +104,22 @@ test("formule Entreprise : limites saisies à la main", () => {
 test("session console : 2 heures", () => {
   assert.equal(CONSOLE_SESSION_MINUTES, 120);
 });
+
+test("dérogation : ajoute des employés et des sites au plafond de la formule", () => {
+  const a = computeAccess(sub({ plan: "BASIC" }), NOW, { employees: 5, sites: 1 });
+  assert.equal(a.maxEmployees, 15);
+  assert.equal(a.maxSites, 2);
+  assert.equal(checkCanAdd(a, "employee", 14), null);
+  assert.notEqual(checkCanAdd(a, "employee", 15), null);
+});
+
+test("dérogation : sans abonnement, pas de limite à élargir", () => {
+  const a = computeAccess(null, NOW, { employees: 5, sites: 1 });
+  assert.equal(a.maxEmployees, null);
+  assert.equal(a.maxSites, null);
+});
+
+test("dérogation : n'enlève pas le blocage d'un abonnement impayé", () => {
+  const a = computeAccess(sub({ status: "IMPAYE" }), NOW, { employees: 5, sites: 1 });
+  assert.equal(a.limited, true);
+});

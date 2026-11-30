@@ -28,7 +28,15 @@ const FULL_ACCESS: AccessState = { configured: false, limited: false, maxEmploye
  * - période payée dépassée : accès très limité (pas d'attente silencieuse) ;
  * - limites : celles de la formule, ou les valeurs saisies pour Entreprise.
  */
-export function computeAccess(sub: SubscriptionFacts | null, now: Date): AccessState {
+export type DerogationExtras = { employees: number; sites: number };
+
+/**
+ * Règles d'accès, pures et testables. `now` est injecté pour les tests.
+ * - essai dépassé, impayé, suspendu, résilié ou expiré : accès très limité ;
+ * - période payée dépassée : accès très limité (pas d'attente silencieuse) ;
+ * - limites : celles de la formule (ou de Entreprise), plus les dérogations actives.
+ */
+export function computeAccess(sub: SubscriptionFacts | null, now: Date, extras: DerogationExtras = { employees: 0, sites: 0 }): AccessState {
   if (!sub) return FULL_ACCESS;
 
   const trialOver = sub.status === "ESSAI" && !!sub.trialEndDate && sub.trialEndDate < now;
@@ -36,28 +44,49 @@ export function computeAccess(sub: SubscriptionFacts | null, now: Date): AccessS
   const blockedStatus = sub.status === "IMPAYE" || sub.status === "SUSPENDU" || sub.status === "RESILIE" || sub.status === "EXPIRE";
 
   const def = PLANS[sub.plan];
+  const baseEmployees = sub.customMaxEmployees ?? def.maxEmployees;
+  const baseSites = sub.customMaxSites ?? def.maxSites;
   return {
     configured: true,
     limited: trialOver || periodOver || blockedStatus,
-    maxEmployees: sub.customMaxEmployees ?? def.maxEmployees,
-    maxSites: sub.customMaxSites ?? def.maxSites,
+    maxEmployees: baseEmployees === null ? null : baseEmployees + extras.employees,
+    maxSites: baseSites === null ? null : baseSites + extras.sites,
   };
 }
 
-/** État d'accès d'une entreprise, lu en base. */
+/** État d'accès d'une entreprise, lu en base, dérogations actives comprises. */
 export async function getAccessState(orgId: string, now: Date = new Date()): Promise<AccessState> {
-  const sub = await prisma.subscription.findUnique({
-    where: { orgId },
-    select: {
-      plan: true,
-      status: true,
-      trialEndDate: true,
-      currentPeriodEnd: true,
-      customMaxEmployees: true,
-      customMaxSites: true,
-    },
-  });
-  return computeAccess(sub, now);
+  const [sub, derogations] = await Promise.all([
+    prisma.subscription.findUnique({
+      where: { orgId },
+      select: {
+        plan: true,
+        status: true,
+        trialEndDate: true,
+        currentPeriodEnd: true,
+        customMaxEmployees: true,
+        customMaxSites: true,
+      },
+    }),
+    prisma.limitException.findMany({
+      where: { orgId, expiresAt: { gt: now } },
+      select: { extraEmployees: true, extraSites: true },
+    }),
+  ]);
+  const extras = derogations.reduce(
+    (acc, d) => ({ employees: acc.employees + d.extraEmployees, sites: acc.sites + d.extraSites }),
+    { employees: 0, sites: 0 }
+  );
+  return computeAccess(sub, now, extras);
+}
+
+/**
+ * Module activé pour une entreprise. Absence de ligne ou enabled=false = désactivé.
+ * À appeler côté serveur, dans chaque action ou route qui dépend d'un module.
+ */
+export async function hasFeature(orgId: string, feature: "PAYROLL_EXPORT" | "MULTI_SITE" | "ADVANCED_REPORTS"): Promise<boolean> {
+  const row = await prisma.companyFeature.findUnique({ where: { orgId_feature: { orgId, feature } }, select: { enabled: true } });
+  return row?.enabled === true;
 }
 
 /** Refuse un ajout d'employé ou de site si l'entreprise est en accès limité ou au plafond. */

@@ -109,6 +109,8 @@ model Organization {
 
   subscription  Subscription?
   companyNotes  CompanyNote[]
+  limitExceptions LimitException[]
+  companyFeatures CompanyFeature[]
   sites         Site[]
   teams         Team[]
   employees     Employee[]
@@ -582,4 +584,38 @@ model SystemHeartbeat {
   lastStatus     String
   lastDurationMs Int
   lastError      String?
+}
+
+enum FeatureKey {
+  PAYROLL_EXPORT
+  MULTI_SITE
+  ADVANCED_REPORTS
+}
+
+/// Dérogation temporaire de limite : des employés ou des sites en plus, jusqu'à une date.
+model LimitException {
+  id             String       @id @default(cuid())
+  orgId          String
+  org            Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  extraEmployees Int          @default(0)
+  extraSites     Int          @default(0)
+  expiresAt      DateTime
+  reason         String
+  createdById    String
+  createdAt      DateTime     @default(now())
+
+  @@index([orgId, expiresAt])
+}
+
+/// Module activé ou désactivé pour une entreprise. Absence de ligne = module désactivé.
+model CompanyFeature {
+  id        String       @id @default(cuid())
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  feature   FeatureKey
+  enabled   Boolean      @default(false)
+  updatedById String
+  updatedAt DateTime     @updatedAt
+
+  @@unique([orgId, feature])
 }

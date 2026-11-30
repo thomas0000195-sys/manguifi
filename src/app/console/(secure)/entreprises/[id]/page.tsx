@@ -12,6 +12,9 @@ import {
   extendTrialAction,
   recordPaymentAction,
   addCompanyNoteAction,
+  grantDerogationAction,
+  revokeDerogationAction,
+  setFeatureAction,
 } from "@/app/actions/console-company";
 import { suspendCompanyAction, reactivateCompanyAction } from "@/app/actions/console-actions";
 import ConsoleForm from "../ConsoleForm";
@@ -280,6 +283,55 @@ export default async function CompanyPage({
               )}
             </section>
           )}
+
+          <section className="rounded-2xl border border-border bg-surface p-4">
+            <h2 className="mb-1 font-semibold">Dérogations de limite</h2>
+            <p className="mb-3 text-xs text-muted">
+              Employés ou sites en plus, pour une durée limitée. Actives maintenant : {c.access.maxEmployees ?? "∞"} employés, {c.access.maxSites ?? "∞"} sites au total.
+            </p>
+            <ConsoleForm action={grantDerogationAction} submitLabel="Accorder la dérogation" hidden={hidden}>
+              <div className="grid gap-3 md:grid-cols-4">
+                <Field label="Employés en plus"><input name="extraEmployees" type="number" min="0" defaultValue="0" className={inputClass} /></Field>
+                <Field label="Sites en plus"><input name="extraSites" type="number" min="0" defaultValue="0" className={inputClass} /></Field>
+                <Field label="Durée (jours)"><input name="days" type="number" min="1" max="90" defaultValue="30" required className={inputClass} /></Field>
+                <Field label="Raison *"><input name="reason" required minLength={5} className={inputClass} /></Field>
+              </div>
+            </ConsoleForm>
+            <ul className="mt-4 divide-y divide-border text-sm">
+              {c.derogations.map((d) => {
+                const active = d.expiresAt > new Date();
+                return (
+                  <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span>
+                      +{d.extraEmployees} employé(s), +{d.extraSites} site(s) · jusqu&apos;au {fmt(d.expiresAt)} · {d.reason}
+                      {!active && <span className="ml-2 text-xs text-muted">(terminée)</span>}
+                    </span>
+                    {active && (
+                      <ConsoleForm action={revokeDerogationAction} submitLabel="Mettre fin" hidden={{ ...hidden, id: d.id }} danger />
+                    )}
+                  </li>
+                );
+              })}
+              {c.derogations.length === 0 && <li className="text-muted">Aucune dérogation.</li>}
+            </ul>
+          </section>
+
+          <section className="rounded-2xl border border-border bg-surface p-4">
+            <h2 className="mb-1 font-semibold">Modules</h2>
+            <p className="mb-3 text-xs text-muted">Désactivé par défaut. Un module désactivé est refusé côté serveur.</p>
+            <ul className="space-y-3 text-sm">
+              {c.features.map((f) => (
+                <li key={f.key}>
+                  <ConsoleForm action={setFeatureAction} submitLabel={f.enabled ? "Désactiver" : "Activer"} hidden={{ ...hidden, feature: f.key, enabled: f.enabled ? "off" : "on" }}>
+                    <p>
+                      <span className="font-medium">{f.key}</span> ·{" "}
+                      <span className={f.enabled ? "text-green-700" : "text-muted"}>{f.enabled ? "activé" : "désactivé"}</span>
+                    </p>
+                  </ConsoleForm>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       )}
 

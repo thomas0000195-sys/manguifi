@@ -325,3 +325,94 @@ export async function addCompanyNoteAction(_prev: ConsoleCompanyState, formData:
   revalidatePath(`/console/entreprises/${orgId}`);
   return { success: true, id: note.id };
 }
+
+const FEATURE_KEYS = ["PAYROLL_EXPORT", "MULTI_SITE", "ADVANCED_REPORTS"] as const;
+type FeatureKeyValue = (typeof FEATURE_KEYS)[number];
+
+/** Dérogation temporaire : employés et/ou sites en plus, jusqu'à une date (1 à 90 jours). */
+export async function grantDerogationAction(_prev: ConsoleCompanyState, formData: FormData): Promise<ConsoleCompanyState> {
+  const actor = await requireConsoleUser();
+  const orgId = text(formData, "orgId");
+  const extraEmployees = Number(text(formData, "extraEmployees") || 0);
+  const extraSites = Number(text(formData, "extraSites") || 0);
+  const days = Number(text(formData, "days"));
+  const reason = text(formData, "reason");
+
+  if (!Number.isInteger(extraEmployees) || extraEmployees < 0 || extraEmployees > 500) return { error: "Employés en plus : entre 0 et 500." };
+  if (!Number.isInteger(extraSites) || extraSites < 0 || extraSites > 50) return { error: "Sites en plus : entre 0 et 50." };
+  if (extraEmployees === 0 && extraSites === 0) return { error: "Indiquez au moins un employé ou un site en plus." };
+  if (!Number.isInteger(days) || days < 1 || days > 90) return { error: "Durée : entre 1 et 90 jours." };
+  if (reason.length < 5) return { error: "Indiquez la raison de la dérogation." };
+
+  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { id: true } });
+  if (!org) return { error: "Entreprise introuvable." };
+
+  const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+  const derogation = await prisma.limitException.create({
+    data: { orgId, extraEmployees, extraSites, expiresAt, reason, createdById: actor.id },
+  });
+  await logConsoleAudit({
+    actorId: actor.id,
+    orgId,
+    action: "console.derogation_granted",
+    entityType: "LimitException",
+    entityId: derogation.id,
+    after: { extraEmployees, extraSites, expiresAt, reason },
+  });
+  revalidatePath(`/console/entreprises/${orgId}`);
+  return { success: true, id: derogation.id };
+}
+
+/** Met fin à une dérogation maintenant (la ligne est conservée pour l'historique). */
+export async function revokeDerogationAction(_prev: ConsoleCompanyState, formData: FormData): Promise<ConsoleCompanyState> {
+  const actor = await requireConsoleUser();
+  const orgId = text(formData, "orgId");
+  const id = text(formData, "id");
+  const current = await prisma.limitException.findFirst({ where: { id, orgId } });
+  if (!current) return { error: "Dérogation introuvable." };
+  if (current.expiresAt <= new Date()) return { error: "Cette dérogation est déjà terminée." };
+
+  await prisma.limitException.update({ where: { id }, data: { expiresAt: new Date() } });
+  await logConsoleAudit({
+    actorId: actor.id,
+    orgId,
+    action: "console.derogation_revoked",
+    entityType: "LimitException",
+    entityId: id,
+    before: { expiresAt: current.expiresAt },
+    after: { expiresAt: new Date() },
+  });
+  revalidatePath(`/console/entreprises/${orgId}`);
+  return { success: true };
+}
+
+/** Active ou désactive un module pour une entreprise. */
+export async function setFeatureAction(_prev: ConsoleCompanyState, formData: FormData): Promise<ConsoleCompanyState> {
+  const actor = await requireConsoleUser();
+  const orgId = text(formData, "orgId");
+  const feature = text(formData, "feature");
+  const enabled = formData.get("enabled") === "on";
+  if (!(FEATURE_KEYS as readonly string[]).includes(feature)) return { error: "Module inconnu." };
+
+  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { id: true } });
+  if (!org) return { error: "Entreprise introuvable." };
+
+  const key = feature as FeatureKeyValue;
+  const before = await prisma.companyFeature.findUnique({ where: { orgId_feature: { orgId, feature: key } } });
+  await prisma.companyFeature.upsert({
+    where: { orgId_feature: { orgId, feature: key } },
+    create: { orgId, feature: key, enabled, updatedById: actor.id },
+    update: { enabled, updatedById: actor.id },
+  });
+  await logConsoleAudit({
+    actorId: actor.id,
+    orgId,
+    action: enabled ? "console.feature_enabled" : "console.feature_disabled",
+    entityType: "CompanyFeature",
+    entityId: `${orgId}:${key}`,
+    before: { enabled: before?.enabled ?? false },
+    after: { enabled },
+  });
+  revalidatePath(`/console/entreprises/${orgId}`);
+  return { success: true };
+}

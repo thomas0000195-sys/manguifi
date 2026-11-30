@@ -39,7 +39,19 @@ export async function getCompanyDetail(id: string) {
   ]);
 
   const admin = org.users[0];
-  const access = computeAccess(org.subscription, now);
+  const [derogations, features] = await Promise.all([
+    prisma.limitException.findMany({
+      where: { orgId: id },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: { id: true, extraEmployees: true, extraSites: true, expiresAt: true, reason: true, createdAt: true },
+    }),
+    prisma.companyFeature.findMany({ where: { orgId: id }, select: { feature: true, enabled: true } }),
+  ]);
+  const activeExtras = derogations
+    .filter((d) => d.expiresAt > now)
+    .reduce((acc, d) => ({ employees: acc.employees + d.extraEmployees, sites: acc.sites + d.extraSites }), { employees: 0, sites: 0 });
+  const access = computeAccess(org.subscription, now, activeExtras);
 
   return {
     id: org.id,
@@ -66,8 +78,12 @@ export async function getCompanyDetail(id: string) {
     payments,
     activity: { punches7, punches30, lastPunch: lastPunch?.timestamp ?? null },
     notes: org.companyNotes,
+    derogations,
+    features: FEATURE_LIST.map((key) => ({ key, enabled: features.find((f) => f.feature === key)?.enabled === true })),
   };
 }
+
+const FEATURE_LIST = ["PAYROLL_EXPORT", "MULTI_SITE", "ADVANCED_REPORTS"] as const;
 
 /** Liste des entreprises pour l'écran principal, avec formule et état d'essai. */
 export async function listCompanies(params: { q: string; status: string; archived: boolean }) {
