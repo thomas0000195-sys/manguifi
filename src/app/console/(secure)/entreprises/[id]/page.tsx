@@ -20,6 +20,7 @@ import { suspendCompanyAction, reactivateCompanyAction } from "@/app/actions/con
 import { startViewAsAction } from "@/app/actions/console-viewas";
 import { applyPromoAction } from "@/app/actions/console-promo";
 import { loadClientHealthHistory } from "@/lib/console/clientHealthJob";
+import { loadCompanyTimeline } from "@/lib/console/companyDetail";
 import ConsoleForm from "../ConsoleForm";
 import { Field, inputClass } from "../formParts";
 
@@ -55,6 +56,7 @@ export default async function CompanyPage({
   const sp = await searchParams;
   const c = await getCompanyDetail(id);
   const healthHistory = c ? await loadClientHealthHistory(id) : [];
+  const timeline = c ? await loadCompanyTimeline(id) : [];
   if (!c) notFound();
 
   const tab = TABS.some((t) => t.key === sp.onglet) ? sp.onglet! : "infos";
@@ -377,6 +379,21 @@ export default async function CompanyPage({
               </svg>
             )}
           </p>
+        </section>
+      )}
+
+      {tab === "activite" && (
+        <section className="rounded-2xl border border-border bg-surface p-4">
+          <h2 className="mb-3 font-semibold">Chronologie</h2>
+          <ul className="divide-y divide-border text-sm">
+            {timeline.map((e, i) => (
+              <li key={i} className="flex justify-between gap-3 py-2">
+                <span>{e.label}</span>
+                <span className="shrink-0 text-xs text-muted">{e.at.toLocaleString("fr-FR", { timeZone: "UTC" })}</span>
+              </li>
+            ))}
+            {timeline.length === 0 && <li className="py-2 text-muted">Aucun événement.</li>}
+          </ul>
         </section>
       )}
 

@@ -110,3 +110,34 @@ export async function listCompanies(params: { q: string; status: string; archive
   });
   return orgs;
 }
+
+/** Chronologie d'une entreprise : inscription, paiements, changements de formule, tickets, notes, incidents. Sans donnée personnelle d'employé. */
+export async function loadCompanyTimeline(orgId: string) {
+  const TIMELINE_ACTIONS: Record<string, string> = {
+    "console.subscription_created": "Abonnement créé",
+    "console.subscription_changed": "Changement de formule",
+    "console.promo_applied": "Code promo appliqué",
+    "console.trial_extended": "Essai prolongé",
+    "console.derogation_granted": "Dérogation accordée",
+    "console.company_suspended": "Entreprise suspendue",
+    "console.company_reactivated": "Entreprise réactivée",
+    "console.company_archived": "Entreprise archivée",
+  };
+  const [org, payments, tickets, notes, incidents, audits] = await Promise.all([
+    prisma.organization.findUnique({ where: { id: orgId }, select: { createdAt: true } }),
+    prisma.payment.findMany({ where: { subscription: { orgId } }, orderBy: { paidAt: "desc" }, take: 20, select: { amount: true, paidAt: true } }),
+    prisma.ticket.findMany({ where: { orgId }, orderBy: { createdAt: "desc" }, take: 20, select: { subject: true, createdAt: true } }),
+    prisma.companyNote.findMany({ where: { orgId }, orderBy: { createdAt: "desc" }, take: 20, select: { createdAt: true } }),
+    prisma.errorLog.findMany({ where: { companyId: orgId }, orderBy: { createdAt: "desc" }, take: 20, select: { message: true, createdAt: true } }),
+    prisma.auditLog.findMany({ where: { orgId, action: { in: Object.keys(TIMELINE_ACTIONS) } }, orderBy: { createdAt: "desc" }, take: 20, select: { action: true, createdAt: true } }),
+  ]);
+  const events = [
+    ...(org ? [{ at: org.createdAt, label: "Inscription de l'entreprise" }] : []),
+    ...payments.map((p) => ({ at: p.paidAt, label: `Paiement de ${p.amount.toLocaleString("fr-FR")} FCFA` })),
+    ...audits.map((a) => ({ at: a.createdAt, label: TIMELINE_ACTIONS[a.action] ?? a.action })),
+    ...tickets.map((t) => ({ at: t.createdAt, label: `Ticket : ${t.subject}` })),
+    ...notes.map((n) => ({ at: n.createdAt, label: "Note interne ajoutée" })),
+    ...incidents.map((i) => ({ at: i.createdAt, label: `Incident : ${i.message.slice(0, 80)}` })),
+  ];
+  return events.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 40);
+}

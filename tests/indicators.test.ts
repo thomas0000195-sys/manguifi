@@ -176,3 +176,45 @@ test("alertes de départ : seuils exacts, entreprise très jeune épargnée", ()
   assert.deepEqual(riskAlerts(base), []);
   assert.deepEqual(riskAlerts({ ...base, daysSinceAdminLogin: null, ageDays: 5 }), []);
 });
+
+// --- Cohortes et segments (lot 5) ---
+import { retentionByCohort, ghostRatio, upgradePotential, sectorSummary, addMonths } from "../src/lib/console/segments";
+
+test("cohortes : rétention M+k, pas de valeur sans recul ni taille suffisante", () => {
+  const mk = (id: number, created: string, months: string[]) => ({ id: String(id), createdAt: new Date(created), activeMonths: months });
+  const companies = [0, 1, 2, 3, 4].map((i) => mk(i, "2026-01-10T00:00:00Z", i < 4 ? ["2026-01", "2026-02", "2026-04"] : ["2026-01"]));
+  const rows = retentionByCohort(companies, "2026-06");
+  assert.equal(rows[0].cohort, "2026-01");
+  assert.equal(rows[0].values[0], 80);
+  assert.equal(rows[0].values[1], 80);
+  assert.equal(rows[0].values[3], null);
+  const small = retentionByCohort(companies.slice(0, 2), "2026-06");
+  assert.equal(small[0].values[0], null);
+});
+
+test("comptes fantômes : aucun ratio sous 5 employés", () => {
+  assert.equal(ghostRatio(4, 0), null);
+  assert.equal(ghostRatio(10, 6), 40);
+});
+
+test("montée en gamme : écart de prix avec la formule suivante, aucun en haut de grille", () => {
+  assert.equal(upgradePotential(30000, 55000), 25000);
+  assert.equal(upgradePotential(150000, null), null);
+});
+
+test("secteurs : conversion, MRR moyen, effectif moyen, secteur vide regroupé", () => {
+  const s = sectorSummary([
+    { sector: "Restaurant", paying: true, trialEnded: true, converted: true, mrr: 30000, employees: 6 },
+    { sector: " restaurant ", paying: false, trialEnded: true, converted: false, mrr: 0, employees: 4 },
+    { sector: null, paying: false, trialEnded: false, converted: false, mrr: 0, employees: 2 },
+  ]);
+  const resto = s.find((x) => x.sector === "restaurant");
+  assert.equal(resto?.companies, 2);
+  assert.equal(resto?.conversionPct, 50);
+  assert.equal(resto?.avgMrr, 30000);
+  assert.ok(s.some((x) => x.sector === "non renseigné"));
+});
+
+test("mois : ajout de mois au libellé AAAA-MM", () => {
+  assert.equal(addMonths("2026-11", 3), "2027-02");
+});
