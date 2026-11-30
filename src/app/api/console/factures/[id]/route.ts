@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   let actor;
   try {
-    actor = await requireConsoleUser();
+    actor = await requireConsoleUser("billing");
   } catch {
     return NextResponse.json({ error: "Accès refusé." }, { status: 403 });
   }

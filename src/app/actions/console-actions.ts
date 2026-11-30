@@ -9,7 +9,7 @@ export type ConsoleActionState = { error?: string; success?: boolean };
 
 /** Suspension d'entreprise : saisie du nom exact requise. Données conservées. */
 export async function suspendCompanyAction(_prev: ConsoleActionState, formData: FormData): Promise<ConsoleActionState> {
-  const admin = await requireConsoleUser();
+  const admin = await requireConsoleUser("owner");
   const orgId = String(formData.get("orgId") ?? "");
   const confirmation = String(formData.get("confirmation") ?? "").trim();
   const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { id: true, name: true, suspendedAt: true } });
@@ -24,7 +24,7 @@ export async function suspendCompanyAction(_prev: ConsoleActionState, formData: 
 }
 
 export async function reactivateCompanyAction(_prev: ConsoleActionState, formData: FormData): Promise<ConsoleActionState> {
-  const admin = await requireConsoleUser();
+  const admin = await requireConsoleUser("owner");
   const orgId = String(formData.get("orgId") ?? "");
   const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { id: true, suspendedAt: true } });
   if (!org) return { error: "Entreprise introuvable." };
@@ -38,7 +38,7 @@ export async function reactivateCompanyAction(_prev: ConsoleActionState, formDat
 
 /** Blocage d'un compte : aucune session utilisable tant qu'il est bloqué. */
 export async function setUserBlockedAction(_prev: ConsoleActionState, formData: FormData): Promise<ConsoleActionState> {
-  const admin = await requireConsoleUser();
+  const admin = await requireConsoleUser("support");
   const userId = String(formData.get("userId") ?? "");
   const block = String(formData.get("block") ?? "") === "true";
   const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, orgId: true, role: true } });
@@ -65,7 +65,7 @@ export async function setUserBlockedAction(_prev: ConsoleActionState, formData: 
  * compte actif. Tracé dans le journal d'audit.
  */
 export async function libererTelephoneAction(_prev: ConsoleActionState, formData: FormData): Promise<ConsoleActionState> {
-  const admin = await requireConsoleUser();
+  const admin = await requireConsoleUser("support");
   const userId = String(formData.get("userId") ?? "");
   const target = await prisma.user.findUnique({
     where: { id: userId },
@@ -100,7 +100,7 @@ export async function libererTelephoneAction(_prev: ConsoleActionState, formData
  * de connexion est lié (il faut alors bloquer ce compte d'abord).
  */
 export async function libererTelephoneEmployeAction(_prev: ConsoleActionState, formData: FormData): Promise<ConsoleActionState> {
-  const admin = await requireConsoleUser();
+  const admin = await requireConsoleUser("support");
   const employeeId = String(formData.get("employeeId") ?? "");
   const employee = await prisma.employee.findUnique({
     where: { id: employeeId },
@@ -123,7 +123,7 @@ export async function libererTelephoneEmployeAction(_prev: ConsoleActionState, f
 }
 
 export async function resolveErrorAction(_prev: ConsoleActionState, formData: FormData): Promise<ConsoleActionState> {
-  const admin = await requireConsoleUser();
+  const admin = await requireConsoleUser("support");
   const id = String(formData.get("errorId") ?? "");
   const row = await prisma.errorLog.findUnique({ where: { id }, select: { id: true, status: true, companyId: true } });
   if (!row) return { error: "Erreur introuvable." };

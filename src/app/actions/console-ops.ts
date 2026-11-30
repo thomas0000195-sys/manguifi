@@ -15,7 +15,7 @@ function text(formData: FormData, key: string): string {
 
 /** Lance la tâche des abonnements maintenant, sans attendre le cron de nuit. */
 export async function runSubscriptionJobNowAction(): Promise<ConsoleOpsState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("owner");
   const report = await runSubscriptionJob();
   await logConsoleAudit({
     actorId: actor.id,
@@ -31,7 +31,7 @@ export async function runSubscriptionJobNowAction(): Promise<ConsoleOpsState> {
 
 /** Crée une bannière d'annonce : période et ciblage (vide = toutes les entreprises). */
 export async function createAnnouncementAction(_prev: ConsoleOpsState, formData: FormData): Promise<ConsoleOpsState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("owner");
   const message = text(formData, "message");
   const startsAt = new Date(text(formData, "startsAt"));
   const endsAt = new Date(text(formData, "endsAt"));
@@ -64,7 +64,7 @@ export async function createAnnouncementAction(_prev: ConsoleOpsState, formData:
 
 /** Termine une annonce maintenant. La ligne est conservée. */
 export async function endAnnouncementAction(_prev: ConsoleOpsState, formData: FormData): Promise<ConsoleOpsState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("owner");
   const id = text(formData, "id");
   const current = await prisma.announcement.findUnique({ where: { id }, select: { endsAt: true } });
   if (!current) return { error: "Annonce introuvable." };

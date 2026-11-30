@@ -28,15 +28,17 @@ function sheet(wb: ExcelJS.Workbook, name: string, columns: Partial<ExcelJS.Colu
  * Réservé au super admin, vérifié à chaque appel. Lecture seule.
  */
 export async function GET(req: NextRequest) {
+  const sp = req.nextUrl.searchParams;
+  const type = sp.get("type") ?? "";
+  // Entreprises : lecture ouverte. Abonnements et paiements : facturation seulement.
+  const area = type === "entreprises" ? "any" : "billing";
   let actor;
   try {
-    actor = await requireConsoleUser();
+    actor = await requireConsoleUser(area);
   } catch {
     return NextResponse.json({ error: "Accès refusé." }, { status: 403 });
   }
 
-  const sp = req.nextUrl.searchParams;
-  const type = sp.get("type") ?? "";
   const from = parseDate(sp.get("from"));
   const to = parseDate(sp.get("to"));
   const range = (field: "createdAt" | "paidAt") =>

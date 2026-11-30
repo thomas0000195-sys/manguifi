@@ -9,7 +9,7 @@ export default async function SecureConsoleLayout({ children }: { children: Reac
   const user = await getConsoleUser();
   if (!user) redirect("/console/connexion");
 
-  const modules = modulesFor("SUPER_ADMIN");
+  const modules = modulesFor("SUPER_ADMIN", user.consoleSubRole);
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">

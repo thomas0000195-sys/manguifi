@@ -94,5 +94,6 @@ export async function getConsoleUser() {
 
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user || user.role !== "SUPER_ADMIN" || !user.totpEnabledAt) return null;
+  if (user.blockedAt) return null;
   return user;
 }

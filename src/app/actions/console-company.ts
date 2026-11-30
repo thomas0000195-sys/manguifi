@@ -42,7 +42,7 @@ function legalFields(formData: FormData) {
 
 /** Crée une entreprise, son abonnement d'essai (30 jours) et invite l'admin par e-mail. */
 export async function createCompanyAction(_prev: ConsoleCompanyState, formData: FormData): Promise<ConsoleCompanyState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("owner");
   const orgName = text(formData, "orgName");
   const adminName = text(formData, "adminName");
   const adminEmail = text(formData, "adminEmail").toLowerCase();
@@ -99,7 +99,7 @@ export async function createCompanyAction(_prev: ConsoleCompanyState, formData: 
 
 /** Modifie les informations légales et de contact. Traçé avec l'état avant et après. */
 export async function updateCompanyLegalAction(_prev: ConsoleCompanyState, formData: FormData): Promise<ConsoleCompanyState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("owner");
   const orgId = text(formData, "orgId");
   const before = await prisma.organization.findUnique({ where: { id: orgId } });
   if (!before) return { error: "Entreprise introuvable." };
@@ -124,7 +124,7 @@ export async function updateCompanyLegalAction(_prev: ConsoleCompanyState, formD
 
 /** Archive une entreprise (suppression réversible). Confirmation : nom exact. */
 export async function archiveCompanyAction(_prev: ConsoleCompanyState, formData: FormData): Promise<ConsoleCompanyState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("owner");
   const orgId = text(formData, "orgId");
   const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { id: true, name: true, deletedAt: true } });
   if (!org) return { error: "Entreprise introuvable." };
@@ -139,7 +139,7 @@ export async function archiveCompanyAction(_prev: ConsoleCompanyState, formData:
 
 /** Restaure une entreprise archivée. */
 export async function restoreCompanyAction(_prev: ConsoleCompanyState, formData: FormData): Promise<ConsoleCompanyState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("owner");
   const orgId = text(formData, "orgId");
   const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { id: true, deletedAt: true } });
   if (!org) return { error: "Entreprise introuvable." };
@@ -157,7 +157,7 @@ export async function restoreCompanyAction(_prev: ConsoleCompanyState, formData:
  * (cascade) : c'est le prix de la purge, à valider avant usage.
  */
 export async function purgeCompanyAction(_prev: ConsoleCompanyState, formData: FormData): Promise<ConsoleCompanyState> {
-  await requireConsoleUser();
+  await requireConsoleUser("owner");
   const orgId = text(formData, "orgId");
   const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, deletedAt: true } });
   if (!org) return { error: "Entreprise introuvable." };
@@ -174,7 +174,7 @@ export async function purgeCompanyAction(_prev: ConsoleCompanyState, formData: F
 
 /** Crée ou modifie l'abonnement : formule, cycle, offre fondateurs, limites Entreprise. */
 export async function setSubscriptionAction(_prev: ConsoleCompanyState, formData: FormData): Promise<ConsoleCompanyState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("billing");
   const orgId = text(formData, "orgId");
   const planValue = text(formData, "plan");
   const cycle = (text(formData, "cycle") || "MENSUEL") as BillingCycleValue;
@@ -231,7 +231,7 @@ export async function setSubscriptionAction(_prev: ConsoleCompanyState, formData
 
 /** Prolonge l'essai de 7, 15 ou 30 jours, à partir de la fin actuelle (ou de maintenant si elle est dépassée). */
 export async function extendTrialAction(_prev: ConsoleCompanyState, formData: FormData): Promise<ConsoleCompanyState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("billing");
   const orgId = text(formData, "orgId");
   const days = Number(text(formData, "days"));
   if (![7, 15, 30].includes(days)) return { error: "Durée invalide (7, 15 ou 30 jours)." };
@@ -262,7 +262,7 @@ export async function extendTrialAction(_prev: ConsoleCompanyState, formData: Fo
  * numéro de facture dans la même transaction (pas de trou en cas d'erreur).
  */
 export async function recordPaymentAction(_prev: ConsoleCompanyState, formData: FormData): Promise<ConsoleCompanyState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("billing");
   const orgId = text(formData, "orgId");
   const amount = Number(text(formData, "amount"));
   const method = text(formData, "method");
@@ -314,7 +314,7 @@ export async function recordPaymentAction(_prev: ConsoleCompanyState, formData: 
 
 /** Note interne horodatée du super admin (suivi commercial). */
 export async function addCompanyNoteAction(_prev: ConsoleCompanyState, formData: FormData): Promise<ConsoleCompanyState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("owner");
   const orgId = text(formData, "orgId");
   const body = text(formData, "body");
   if (body.length < 2) return { error: "La note est vide." };
@@ -331,7 +331,7 @@ type FeatureKeyValue = (typeof FEATURE_KEYS)[number];
 
 /** Dérogation temporaire : employés et/ou sites en plus, jusqu'à une date (1 à 90 jours). */
 export async function grantDerogationAction(_prev: ConsoleCompanyState, formData: FormData): Promise<ConsoleCompanyState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("billing");
   const orgId = text(formData, "orgId");
   const extraEmployees = Number(text(formData, "extraEmployees") || 0);
   const extraSites = Number(text(formData, "extraSites") || 0);
@@ -365,7 +365,7 @@ export async function grantDerogationAction(_prev: ConsoleCompanyState, formData
 
 /** Met fin à une dérogation maintenant (la ligne est conservée pour l'historique). */
 export async function revokeDerogationAction(_prev: ConsoleCompanyState, formData: FormData): Promise<ConsoleCompanyState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("billing");
   const orgId = text(formData, "orgId");
   const id = text(formData, "id");
   const current = await prisma.limitException.findFirst({ where: { id, orgId } });
@@ -388,7 +388,7 @@ export async function revokeDerogationAction(_prev: ConsoleCompanyState, formDat
 
 /** Active ou désactive un module pour une entreprise. */
 export async function setFeatureAction(_prev: ConsoleCompanyState, formData: FormData): Promise<ConsoleCompanyState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("billing");
   const orgId = text(formData, "orgId");
   const feature = text(formData, "feature");
   const enabled = formData.get("enabled") === "on";

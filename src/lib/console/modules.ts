@@ -1,8 +1,10 @@
 /**
  * Registre des modules de la console. Ajouter un module = ajouter une entrée
- * ici et un dossier de module. Les permissions sont déclarées par module ;
- * seul le rôle super_admin existe en V1.
+ * ici. Chaque module déclare son domaine (permissions.ts) : le menu n'affiche
+ * que les modules auxquels le membre a droit.
  */
+
+import { canUseArea, type ConsoleArea, type ConsoleSubRoleValue } from "./permissions";
 
 export type ConsoleRole = "SUPER_ADMIN";
 
@@ -13,21 +15,25 @@ export type ConsoleModule = {
   /** Étape de construction où le module est livré (null = pas encore prévu). */
   step: number | null;
   roles: ConsoleRole[];
+  /** Domaine de droits requis pour voir et utiliser le module. */
+  area: ConsoleArea;
 };
 
 export const CONSOLE_MODULES: ConsoleModule[] = [
-  { key: "dashboard", label: "Tableau de bord", href: "/console", step: 4, roles: ["SUPER_ADMIN"] },
-  { key: "companies", label: "Entreprises", href: "/console/entreprises", step: 5, roles: ["SUPER_ADMIN"] },
-  { key: "users", label: "Utilisateurs", href: "/console/utilisateurs", step: 6, roles: ["SUPER_ADMIN"] },
-  { key: "errors", label: "Erreurs", href: "/console/erreurs", step: 3, roles: ["SUPER_ADMIN"] },
-  { key: "audit", label: "Audit", href: "/console/audit", step: 2, roles: ["SUPER_ADMIN"] },
-  { key: "health", label: "Santé", href: "/console/sante", step: 7, roles: ["SUPER_ADMIN"] },
-  { key: "indicators", label: "Indicateurs", href: "/console/indicateurs", step: null, roles: ["SUPER_ADMIN"] },
-  { key: "clients", label: "Clients", href: "/console/clients", step: null, roles: ["SUPER_ADMIN"] },
-  { key: "communication", label: "Communication", href: "/console/communication", step: null, roles: ["SUPER_ADMIN"] },
-  { key: "tickets", label: "Tickets", href: "/console/tickets", step: null, roles: ["SUPER_ADMIN"] },
+  { key: "dashboard", label: "Vue d'ensemble", href: "/console", step: 4, roles: ["SUPER_ADMIN"], area: "any" },
+  { key: "companies", label: "Entreprises", href: "/console/entreprises", step: 5, roles: ["SUPER_ADMIN"], area: "any" },
+  { key: "users", label: "Utilisateurs", href: "/console/utilisateurs", step: 6, roles: ["SUPER_ADMIN"], area: "support" },
+  { key: "errors", label: "Erreurs", href: "/console/erreurs", step: 3, roles: ["SUPER_ADMIN"], area: "support" },
+  { key: "audit", label: "Audit", href: "/console/audit", step: 2, roles: ["SUPER_ADMIN"], area: "owner" },
+  { key: "health", label: "Santé", href: "/console/sante", step: 7, roles: ["SUPER_ADMIN"], area: "owner" },
+  { key: "indicators", label: "Indicateurs", href: "/console/indicateurs", step: null, roles: ["SUPER_ADMIN"], area: "billing" },
+  { key: "clients", label: "Clients", href: "/console/clients", step: null, roles: ["SUPER_ADMIN"], area: "support" },
+  { key: "communication", label: "Communication", href: "/console/communication", step: null, roles: ["SUPER_ADMIN"], area: "owner" },
+  { key: "tickets", label: "Tickets", href: "/console/tickets", step: null, roles: ["SUPER_ADMIN"], area: "support" },
+  { key: "team", label: "Équipe", href: "/console/equipe", step: null, roles: ["SUPER_ADMIN"], area: "owner" },
 ];
 
-export function modulesFor(role: ConsoleRole): ConsoleModule[] {
-  return CONSOLE_MODULES.filter((m) => m.roles.includes(role));
+/** Modules visibles pour un membre : son rôle console et son sous-rôle (null = propriétaire). */
+export function modulesFor(role: ConsoleRole, subRole?: ConsoleSubRoleValue | null): ConsoleModule[] {
+  return CONSOLE_MODULES.filter((m) => m.roles.includes(role) && canUseArea(subRole, m.area));
 }

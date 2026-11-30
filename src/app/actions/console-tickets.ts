@@ -12,7 +12,7 @@ const PRIORITIES = ["LOW", "NORMAL", "HIGH"] as const;
 
 /** Met à jour le statut et la priorité d'un ticket. */
 export async function updateTicketAction(_prev: ConsoleTicketState, formData: FormData): Promise<ConsoleTicketState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("support");
   const id = String(formData.get("ticketId") ?? "");
   const status = String(formData.get("status") ?? "");
   const priority = String(formData.get("priority") ?? "");
@@ -42,7 +42,7 @@ export async function updateTicketAction(_prev: ConsoleTicketState, formData: Fo
 
 /** Répond à un ticket. La réponse est visible par l'administrateur de l'entreprise. */
 export async function replyTicketAction(_prev: ConsoleTicketState, formData: FormData): Promise<ConsoleTicketState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("support");
   const id = String(formData.get("ticketId") ?? "");
   const body = String(formData.get("body") ?? "").trim();
   if (body.length < 2) return { error: "La réponse est vide." };

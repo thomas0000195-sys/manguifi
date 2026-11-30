@@ -13,7 +13,7 @@ export type ViewAsState = { error?: string };
  * l'entreprise. Lecture seule, 30 minutes, tracée dans le journal.
  */
 export async function startViewAsAction(_prev: ViewAsState, formData: FormData): Promise<ViewAsState> {
-  const actor = await requireConsoleUser();
+  const actor = await requireConsoleUser("support");
   const orgId = String(formData.get("orgId") ?? "");
 
   if (await readViewAs()) return { error: "Une session « voir en tant que » est déjà ouverte. Quittez-la d'abord." };

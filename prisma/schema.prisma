@@ -227,6 +227,8 @@ model User {
   // Second facteur de la console (TOTP). Chiffré au repos, comme les autres secrets.
   totpSecret   String?
   totpEnabledAt DateTime?
+  // Sous-rôle de la console : null = propriétaire (tous les droits). Voir src/lib/console/permissions.ts.
+  consoleSubRole ConsoleSubRole?
   // Console V1 : compte bloqué par le super admin. Refuse toute session.
   blockedAt    DateTime?
   employee     Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
@@ -674,4 +676,9 @@ model TicketReply {
   createdAt DateTime @default(now())
 
   @@index([ticketId, createdAt])
+}
+
+enum ConsoleSubRole {
+  SUPPORT
+  FINANCE
 }
