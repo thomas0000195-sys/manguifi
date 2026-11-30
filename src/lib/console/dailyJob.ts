@@ -61,6 +61,10 @@ export async function runDailyJob(now: Date = new Date()) {
   // Les abonnements passent d'abord : le résumé et l'instantané reflètent l'état à jour.
   const subscriptions = await runSubscriptionJob(now);
   await takeSnapshot(now);
+  // Événements produit : conservation 13 mois, puis suppression.
+  const retentionLimit = new Date(now.getTime() - 396 * 24 * 60 * 60 * 1000);
+  await prisma.productEvent.deleteMany({ where: { createdAt: { lt: retentionLimit } } });
+
   // Santé de chaque entreprise cliente (lot 5), enregistrée chaque jour.
   const health = await computeAllClientHealth(now);
   const settings = await getConsoleSettings();

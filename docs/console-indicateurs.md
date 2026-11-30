@@ -32,3 +32,21 @@ excluent l'organisation interne, les entreprises de démonstration et les archiv
 
 Conversion, désabonnement, entonnoir, santé client : voir `indicators.ts` et
 `indicatorsData.ts`. Les limites actuelles sont décrites dans l'audit de l'étape 0.
+
+## Clients (lot 5)
+
+| Indicateur | Formule | Fichier |
+|---|---|---|
+| Score de santé client | Pondération 30 / 25 / 15 / 15 / 10 / 5 : couverture des employés (7 j), régularité (semaine écoulée ÷ moyenne des 4 précédentes), dernière connexion admin, paiement, incidents 30 j, ancienneté. Donnée absente = 50 | `clientHealth.ts` › `computeClientHealth` |
+| Statut | Vert ≥ 70 · orange 40 à 69 · rouge < 40 | `clientHealth.ts` › `clientStatus` |
+| Régularité | Pointages de la semaine ÷ moyenne des 4 semaines précédentes, plafonné à 100 % | `clientHealth.ts` › `regularityPct` |
+| Alertes de départ | Baisse > 30 % des pointages sur 2 semaines ; aucun admin depuis 14 j (entreprise > 14 j) ; retard de paiement > 7 j ; ticket ouvert > 5 j | `clientHealth.ts` › `riskAlerts` |
+| Rétention par cohorte | Part des entreprises inscrites le mois M ayant pointé en M+k. Vide si le recul manque ou si la cohorte compte moins de 5 entreprises | `segments.ts` › `retentionByCohort` |
+| Comptes fantômes | 1 − employés ayant pointé sur 30 j ÷ employés créés (entreprises ≥ 5 employés) | `segments.ts` › `ghostRatio` |
+| Potentiel de montée en gamme | Prix de la formule suivante − prix actuel mensuel, pour les clients à 80 % de leur limite | `segments.ts` › `upgradePotential` |
+| Analyse par secteur | Conversion = entreprises payantes ÷ entreprises dont l'essai est terminé ; groupes de moins de 5 masqués | `segments.ts` › `sectorSummary` |
+| Temps d'activation | Médiane, en jours, entre l'inscription et le premier site, employé, pointage | `productData.ts` |
+| Utilisation | Part des entreprises ayant produit un événement sur 30 j | `productData.ts` |
+
+Les événements produit (`ProductEvent`) ne contiennent aucune donnée personnelle
+et sont supprimés au-delà de 13 mois, par la tâche quotidienne.

@@ -10,6 +10,7 @@ import { encryptDataUrl, hashEmail } from "@/lib/crypto";
 import { hashPhone } from "@/lib/phone";
 import { generateMatricule } from "@/lib/matricule";
 import { getAccessState, checkCanAdd } from "@/lib/subscription";
+import { trackEvent } from "@/lib/console/events";
 import { revalidatePath } from "next/cache";
 
 export type ActionState = { error?: string; success?: boolean; id?: string };
@@ -55,6 +56,7 @@ export async function createSiteAction(
     details: name,
   });
   revalidatePath("/equipes");
+  await trackEvent("site_created", { companyId: session.orgId, userRole: session.role });
   return { success: true, id: site.id };
 }
 
@@ -308,6 +310,7 @@ export async function createEmployeeAction(
 
   revalidatePath("/employes");
   revalidatePath("/dashboard");
+  await trackEvent("employee_created", { companyId: session.orgId, userRole: session.role });
   return { success: true, id: employee.id };
 }
 
@@ -547,6 +550,7 @@ export async function importEmployeesCsvAction(
     revalidatePath("/employes");
   }
 
+  if (!dryRun) await trackEvent("csv_import", { companyId: session.orgId, userRole: session.role, counters: { imported: count, rejected: skipped } });
   return { success: true, dryRun, count, skipped, results, newPhoneHashes: Array.from(seenInFile) };
 }
 

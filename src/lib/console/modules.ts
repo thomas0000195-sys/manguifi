@@ -35,6 +35,7 @@ export const CONSOLE_MODULES: ConsoleModule[] = [
   { key: "reglages", label: "Réglages", href: "/console/reglages", step: null, roles: ["SUPER_ADMIN"], area: "owner" },
   { key: "rentabilite", label: "Rentabilité", href: "/console/rentabilite", step: null, roles: ["SUPER_ADMIN"], area: "owner" },
   { key: "segments", label: "Segments", href: "/console/segments", step: null, roles: ["SUPER_ADMIN"], area: "owner" },
+  { key: "produit", label: "Analyse produit", href: "/console/produit", step: null, roles: ["SUPER_ADMIN"], area: "owner" },
   { key: "team", label: "Équipe", href: "/console/equipe", step: null, roles: ["SUPER_ADMIN"], area: "owner" },
 ];
 
