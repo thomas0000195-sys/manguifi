@@ -6,6 +6,7 @@ import { logoutAction } from "@/app/actions/auth";
 import InstallPrompt from "@/components/InstallPrompt";
 import TermsBanner from "@/components/TermsBanner";
 import { CURRENT_TERMS_VERSION } from "@/lib/terms";
+import AnnouncementBanner from "@/components/AnnouncementBanner";
 
 export default async function EspaceLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser(["EMPLOYEE"]);
@@ -32,6 +33,8 @@ export default async function EspaceLayout({ children }: { children: React.React
       </header>
 
       <InstallPrompt />
+
+      <AnnouncementBanner orgId={user.orgId} />
 
       {user.org.isDemo && (
         <div className="border-b border-orange-100 bg-orange-50 px-4 py-2 text-center text-[11px] font-medium text-orange-700">

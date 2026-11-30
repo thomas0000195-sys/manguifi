@@ -619,3 +619,16 @@ model CompanyFeature {
 
   @@unique([orgId, feature])
 }
+
+/// Bannière d'annonce (maintenance, nouveauté). orgIds vide = toutes les entreprises.
+model Announcement {
+  id          String   @id @default(cuid())
+  message     String
+  startsAt    DateTime
+  endsAt      DateTime
+  orgIds      String[] @default([])
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([startsAt, endsAt])
+}

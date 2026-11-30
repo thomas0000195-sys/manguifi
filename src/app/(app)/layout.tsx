@@ -3,6 +3,7 @@ import { decryptDataUrlForDisplay } from "@/lib/crypto";
 import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import { CURRENT_TERMS_VERSION } from "@/lib/terms";
+import AnnouncementBanner from "@/components/AnnouncementBanner";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser(["ADMIN", "RESPONSABLE"]);
@@ -18,6 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       isDemo={user.org.isDemo}
       termsAccepted={user.termsVersion === CURRENT_TERMS_VERSION}
     >
+      <AnnouncementBanner orgId={user.orgId} />
       {children}
     </AppShell>
   );

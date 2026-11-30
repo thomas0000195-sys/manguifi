@@ -24,6 +24,7 @@ export const CONSOLE_MODULES: ConsoleModule[] = [
   { key: "health", label: "Santé", href: "/console/sante", step: 7, roles: ["SUPER_ADMIN"] },
   { key: "indicators", label: "Indicateurs", href: "/console/indicateurs", step: null, roles: ["SUPER_ADMIN"] },
   { key: "clients", label: "Clients", href: "/console/clients", step: null, roles: ["SUPER_ADMIN"] },
+  { key: "communication", label: "Communication", href: "/console/communication", step: null, roles: ["SUPER_ADMIN"] },
 ];
 
 export function modulesFor(role: ConsoleRole): ConsoleModule[] {
