@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/auth";
 import { getAccessState, checkCanPunch } from "@/lib/subscription";
+import { maintenanceFor } from "@/lib/console/ops";
 import {
   determineNextPunchType,
   computeConfidence,
@@ -176,6 +177,8 @@ export async function recordPunchAction(input: {
   const session = await requireSession();
   const punchBlocked = checkCanPunch(await getAccessState(session.orgId));
   if (punchBlocked) return { error: punchBlocked };
+  const maintenance = await maintenanceFor(session.orgId);
+  if (maintenance) return { error: maintenance };
   if (!session.employeeId) {
     return { error: "Aucun profil employé n'est associé à ce compte." };
   }
@@ -223,6 +226,8 @@ export async function manualDepartureAction(input: {
   const session = await requireSession();
   const departureBlocked = checkCanPunch(await getAccessState(session.orgId));
   if (departureBlocked) return { error: departureBlocked };
+  const maintenance = await maintenanceFor(session.orgId);
+  if (maintenance) return { error: maintenance };
   if (!session.employeeId) return { error: "Aucun employé associé à ce compte." };
 
   if (input.latitude == null || input.longitude == null) {

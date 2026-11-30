@@ -233,6 +233,8 @@ model User {
   consoleSubRole ConsoleSubRole?
   // Dernière connexion (mise à jour à chaque création de session).
   lastLoginAt DateTime?
+  // Dernière consultation de la page Nouveautés.
+  releasesSeenAt DateTime?
   // Console V1 : compte bloqué par le super admin. Refuse toute session.
   blockedAt    DateTime?
   employee     Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
@@ -838,4 +840,16 @@ model ConsoleLogin {
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
+}
+
+/// Nouveauté publiée pour les administrateurs clients.
+model ReleaseNote {
+  id          String    @id @default(cuid())
+  version     String
+  title       String
+  body        String
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([publishedAt])
 }

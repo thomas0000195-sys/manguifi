@@ -238,3 +238,19 @@ test("fraude : appareil partagé, positions identiques et séries détectés par
   assert.equal(a?.bursts, 1);
   assert.equal(r.find((x) => x.orgId === "b")?.level, "faible");
 });
+
+// --- Exploitation (lot 6.2) ---
+import { quotaAlerts, versionLower } from "../src/lib/console/ops";
+
+test("quotas : alerte à partir de 80 % de la limite seulement", () => {
+  const base = { neon: { used: 0, limit: 0.5 }, resend: { used: 0, limit: 3000 }, whatsapp: { usedFcfa: 0, limitFcfa: 0 }, vercel: { usedPercent: 0 } };
+  assert.deepEqual(quotaAlerts(base), []);
+  assert.equal(quotaAlerts({ ...base, resend: { used: 2400, limit: 3000 } }).length, 1);
+  assert.equal(quotaAlerts({ ...base, vercel: { usedPercent: 85 } }).length, 1);
+});
+
+test("version minimale : comparaison composante par composante", () => {
+  assert.equal(versionLower("1.2.0", "1.10.0"), true);
+  assert.equal(versionLower("2.0.0", "1.9.9"), false);
+  assert.equal(versionLower("1.0", "1.0.0"), false);
+});

@@ -6,11 +6,16 @@ import { logoutAction } from "@/app/actions/auth";
 import InstallPrompt from "@/components/InstallPrompt";
 import TermsBanner from "@/components/TermsBanner";
 import { CURRENT_TERMS_VERSION } from "@/lib/terms";
+import MaintenanceScreen from "@/components/MaintenanceScreen";
+import { maintenanceFor } from "@/lib/console/ops";
 import AnnouncementBanner from "@/components/AnnouncementBanner";
 import ViewAsBanner from "@/components/ViewAsBanner";
 
 export default async function EspaceLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser(["EMPLOYEE"]);
+
+  const maintenance = await maintenanceFor(user.orgId);
+  if (maintenance) return <MaintenanceScreen message={maintenance} />;
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
