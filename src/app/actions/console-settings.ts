@@ -28,6 +28,8 @@ export async function saveConsoleSettingsAction(_prev: SettingsState, formData: 
     fx: { XOF: 1, EUR: 655.957, USD: usd },
     tax: { enabled: taxEnabled, ratePercent: taxRate },
   };
+  const highlights = String(formData.get("investorHighlights") ?? "").trim().slice(0, 1500);
+  await prisma.platformSetting.upsert({ where: { key: "investorHighlights" }, create: { key: "investorHighlights", value: highlights }, update: { value: highlights } });
   for (const [key, value] of Object.entries(values)) {
     await prisma.platformSetting.upsert({ where: { key }, create: { key, value }, update: { value } });
   }

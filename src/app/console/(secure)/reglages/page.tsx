@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireConsoleUser } from "@/lib/console/guard";
 import { getConsoleSettings } from "@/lib/console/settings";
+import { prisma } from "@/lib/prisma";
 import { saveConsoleSettingsAction } from "@/app/actions/console-settings";
 import ConsoleForm from "../entreprises/ConsoleForm";
 import { Field, inputClass } from "../entreprises/formParts";
@@ -8,6 +9,8 @@ import { Field, inputClass } from "../entreprises/formParts";
 export default async function ReglagesPage() {
   await requireConsoleUser("owner").catch(() => notFound());
   const s = await getConsoleSettings();
+  const highlightRow = await prisma.platformSetting.findUnique({ where: { key: "investorHighlights" } });
+  const highlightsText = typeof highlightRow?.value === "string" ? highlightRow.value : "";
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -24,6 +27,12 @@ export default async function ReglagesPage() {
             </select>
           </Field>
           <Field label="Adresse de réception (vide = adresse par défaut)"><input name="email" type="email" defaultValue={s.summary.email ?? ""} className={inputClass} /></Field>
+        </section>
+
+        <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">
+          <h2 className="font-semibold">Faits marquants (fiche investisseur)</h2>
+          <p className="text-xs text-muted">Texte libre, sans nom de personne. Repris dans la fiche PDF du mois.</p>
+          <Field label="Faits marquants"><textarea name="investorHighlights" rows={4} defaultValue={highlightsText} className={inputClass} /></Field>
         </section>
 
         <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">

@@ -6,6 +6,8 @@ export type Ops = {
   appVersion: { minimum: string; recommended: string; storeUrl: string };
   rollout: { percent: number; pilotIds: string[] };
   quotas: { neon: { used: number; limit: number }; resend: { used: number; limit: number }; whatsapp: { usedFcfa: number; limitFcfa: number }; vercel: { usedPercent: number } };
+  /** Compteurs publics (site manguifi.tech) : désactivés par défaut. */
+  publicCounters: boolean;
 };
 
 export const DEFAULT_OPS: Ops = {
@@ -13,6 +15,7 @@ export const DEFAULT_OPS: Ops = {
   appVersion: { minimum: "1.0.0", recommended: "1.0.0", storeUrl: "" },
   rollout: { percent: 100, pilotIds: [] },
   quotas: { neon: { used: 0, limit: 0.5 }, resend: { used: 0, limit: 3000 }, whatsapp: { usedFcfa: 0, limitFcfa: 0 }, vercel: { usedPercent: 0 } },
+  publicCounters: false,
 };
 
 export async function getOps(): Promise<Ops> {

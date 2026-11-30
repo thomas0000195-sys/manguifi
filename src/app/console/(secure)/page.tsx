@@ -30,6 +30,7 @@ export default async function CockpitPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-xl font-bold">Cockpit</h1>
+      <p className="text-sm text-muted"><a href="/api/console/investisseur/pdf" className="underline">Fiche du mois (PDF)</a> · <a href="/api/console/data-room" className="underline">Data room (Excel)</a></p>
 
       <section className="grid gap-3 md:grid-cols-3">
         <details className="rounded-2xl border border-border bg-surface p-4 md:col-span-1">
