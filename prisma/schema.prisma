@@ -108,6 +108,7 @@ model Organization {
   deletedAt                 DateTime?
 
   subscription  Subscription?
+  companyNotes  CompanyNote[]
   sites         Site[]
   teams         Team[]
   employees     Employee[]
@@ -525,9 +526,23 @@ model Payment {
   periodCoveredStart  DateTime
   periodCoveredEnd    DateTime
   recordedById        String
+  // Numéro de facture séquentiel sans trou (MGF-FAC-YYYY-NNNN), attribué à l'enregistrement.
+  invoiceNumber       Int?          @unique
   createdAt           DateTime      @default(now())
 
   @@index([subscriptionId, paidAt])
+}
+
+/// Notes internes du super admin sur une entreprise (suivi commercial).
+model CompanyNote {
+  id        String       @id @default(cuid())
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  authorId  String
+  body      String
+  createdAt DateTime     @default(now())
+
+  @@index([orgId, createdAt])
 }
 
 // Compteurs de limitation de débit partagés entre toutes les instances

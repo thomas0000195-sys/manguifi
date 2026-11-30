@@ -12,6 +12,40 @@ function getResendClient() {
   return new Resend(key);
 }
 
+/**
+ * Rappel d'échéance à l'administrateur d'une entreprise : fin d'essai ou fin de
+ * période d'abonnement. Retourne false sans lever d'erreur si l'envoi échoue.
+ */
+export async function sendSubscriptionReminderEmail(
+  to: string,
+  params: { orgName: string; daysLeft: number; kind: "essai" | "abonnement" }
+): Promise<boolean> {
+  if (!isPlausibleEmail(to)) return false;
+  const resend = getResendClient();
+  if (!resend) return false;
+
+  const when = params.daysLeft === 1 ? "demain" : `dans ${params.daysLeft} jours`;
+  const subject = oneLine(
+    params.kind === "essai"
+      ? `Votre essai Manguifi se termine ${when}`
+      : `Votre abonnement Manguifi arrive à échéance ${when}`
+  );
+  const html = `
+    <div style="font-family: Arial, sans-serif; color: #0b1a36; max-width: 560px;">
+      <p>Bonjour,</p>
+      <p>${escapeHtml(params.kind === "essai" ? "La période d'essai" : "La période d'abonnement")} de <strong>${escapeHtml(params.orgName)}</strong> se termine ${escapeHtml(when)}.</p>
+      <p>Pour continuer à pointer sans interruption, contactez Manguifi avant cette date : <a href="mailto:contact@manguifi.tech">contact@manguifi.tech</a>.</p>
+      <p style="color:#6b7280;font-size:12px">Manguifi, pointage par QR code et GPS.</p>
+    </div>`;
+
+  try {
+    const { error } = await resend.emails.send({ from: FROM, to, subject, html });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
 /** Échappe une valeur insérée dans le HTML d'un email (texte et attributs). */
 export function escapeHtml(value: string): string {
   return value

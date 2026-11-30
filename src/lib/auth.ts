@@ -99,12 +99,12 @@ export async function getSession(): Promise<SessionPayload | null> {
       passwordHash: true,
       blockedAt: true,
       employee: { select: { status: true } },
-      org: { select: { suspendedAt: true } },
+      org: { select: { suspendedAt: true, deletedAt: true } },
     },
   });
   if (!account) return null;
-  // Console V1 : compte bloqué ou entreprise suspendue = aucune session utilisable.
-  if (account.blockedAt || account.org?.suspendedAt) return null;
+  // Console V1 : compte bloqué, entreprise suspendue ou archivée = aucune session utilisable.
+  if (account.blockedAt || account.org?.suspendedAt || account.org?.deletedAt) return null;
   if (!session.cv || session.cv !== credentialFingerprint(account.passwordHash)) return null;
   if (account.employee && account.employee.status !== "ACTIF") return null;
   if (session.role === "EMPLOYEE" && !account.employee) return null;

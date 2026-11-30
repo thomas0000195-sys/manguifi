@@ -33,6 +33,7 @@
     "@vercel/blob": "^2.8.0",
     "bcryptjs": "^3.0.3",
     "date-fns": "^4.4.0",
+    "exceljs": "^4.4.0",
     "html5-qrcode": "^2.3.8",
     "jose": "^6.2.9",
     "jspdf": "^4.2.1",

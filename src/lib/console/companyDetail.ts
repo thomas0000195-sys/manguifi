@@ -1,34 +1,94 @@
 import { prisma } from "@/lib/prisma";
 import { decryptDataUrlForDisplay } from "@/lib/crypto";
 import { maskEmailAddress } from "@/lib/console/mask";
+import { computeAccess } from "@/lib/subscription";
 
-/** Données de la fiche entreprise. Agrégats et métadonnées uniquement, jamais de pointage détaillé. */
+const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Données de la fiche entreprise. Agrégats et métadonnées uniquement : jamais de
+ * pointage détaillé, ni de données sensibles des employés (téléphone, photo).
+ */
 export async function getCompanyDetail(id: string) {
   const org = await prisma.organization.findUnique({
     where: { id },
     include: {
       users: { where: { role: "ADMIN" }, take: 1, select: { email: true } },
-      _count: { select: { sites: true, employees: true } },
+      subscription: true,
+      companyNotes: { orderBy: { createdAt: "desc" }, take: 50, select: { id: true, body: true, createdAt: true, authorId: true } },
+      sites: { orderBy: { name: "asc" }, select: { id: true, name: true, address: true, radiusMeters: true, active: true } },
+      _count: { select: { sites: true, employees: true, teams: true } },
     },
   });
   if (!org || org.isDemo) return null;
 
-  const since30 = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-  const [punches30, lastPunch] = await Promise.all([
+  const now = new Date();
+  const since7 = new Date(now.getTime() - 7 * DAY);
+  const since30 = new Date(now.getTime() - 30 * DAY);
+
+  const [punches7, punches30, lastPunch, admins, responsables, activeEmployees, payments] = await Promise.all([
+    prisma.attendance.count({ where: { orgId: id, timestamp: { gte: since7 } } }),
     prisma.attendance.count({ where: { orgId: id, timestamp: { gte: since30 } } }),
     prisma.attendance.findFirst({ where: { orgId: id }, orderBy: { timestamp: "desc" }, select: { timestamp: true } }),
+    prisma.user.count({ where: { orgId: id, role: "ADMIN" } }),
+    prisma.user.count({ where: { orgId: id, role: "RESPONSABLE" } }),
+    prisma.employee.count({ where: { orgId: id, status: "ACTIF" } }),
+    org.subscription
+      ? prisma.payment.findMany({ where: { subscriptionId: org.subscription.id }, orderBy: { paidAt: "desc" }, take: 50 })
+      : Promise.resolve([]),
   ]);
+
   const admin = org.users[0];
+  const access = computeAccess(org.subscription, now);
 
   return {
     id: org.id,
     name: org.name,
+    archived: !!org.deletedAt,
+    deletedAt: org.deletedAt,
     suspended: !!org.suspendedAt,
     createdAt: org.createdAt,
-    sites: org._count.sites,
-    employees: org._count.employees,
-    punches30,
-    lastPunch: lastPunch?.timestamp ?? null,
+    legal: {
+      legalName: org.legalName,
+      ninea: org.ninea,
+      rccm: org.rccm,
+      address: org.address,
+      contactPhone: org.contactPhone,
+      contactEmail: org.contactEmail,
+      sector: org.sector,
+    },
     adminEmail: admin?.email ? maskEmailAddress(decryptDataUrlForDisplay(admin.email)) : "—",
+    team: { admins, responsables, activeEmployees, teams: org._count.teams },
+    sites: org.sites,
+    siteCount: org._count.sites,
+    subscription: org.subscription,
+    access,
+    payments,
+    activity: { punches7, punches30, lastPunch: lastPunch?.timestamp ?? null },
+    notes: org.companyNotes,
   };
+}
+
+/** Liste des entreprises pour l'écran principal, avec formule et état d'essai. */
+export async function listCompanies(params: { q: string; status: string; archived: boolean }) {
+  const orgs = await prisma.organization.findMany({
+    where: {
+      isDemo: false,
+      deletedAt: params.archived ? { not: null } : null,
+      ...(params.q ? { name: { contains: params.q, mode: "insensitive" } } : {}),
+      ...(params.status === "suspended" ? { suspendedAt: { not: null } } : params.status === "active" ? { suspendedAt: null } : {}),
+    },
+    orderBy: { createdAt: "desc" },
+    take: 300,
+    select: {
+      id: true,
+      name: true,
+      createdAt: true,
+      suspendedAt: true,
+      deletedAt: true,
+      subscription: { select: { plan: true, status: true, trialEndDate: true, currentPeriodEnd: true, customMaxEmployees: true, customMaxSites: true } },
+      _count: { select: { sites: true, employees: true } },
+    },
+  });
+  return orgs;
 }
