@@ -12,6 +12,20 @@ function getResendClient() {
   return new Resend(key);
 }
 
+/** Résumé de la plateforme envoyé au fondateur (texte seul, sans donnée personnelle). */
+export async function sendFounderSummaryEmail(to: string, subject: string, text: string): Promise<boolean> {
+  if (!isPlausibleEmail(to)) return false;
+  const resend = getResendClient();
+  if (!resend) return false;
+  const html = "<pre style=\"font-family:Arial,sans-serif;white-space:pre-wrap\">" + escapeHtml(text) + "</pre>";
+  try {
+    const { error } = await resend.emails.send({ from: FROM, to, subject: oneLine(subject).slice(0, 200), html });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Avertit l'équipe Manguifi qu'un ticket a été ouvert. Le contenu du ticket
  * n'est pas envoyé par e-mail : seulement le nom de l'entreprise et le sujet.

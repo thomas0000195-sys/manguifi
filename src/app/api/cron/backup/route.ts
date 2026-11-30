@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { recordHeartbeat } from "@/lib/console/heartbeat";
-import { runSubscriptionJob } from "@/lib/console/subscriptionJob";
+import { runDailyJob } from "@/lib/console/dailyJob";
 import { logError } from "@/lib/console/errors";
 import { checkCronAuth } from "@/lib/cron-auth";
 import { buildOrgBackup } from "@/lib/backup/orgBackup";
@@ -108,7 +108,8 @@ export async function GET(req: NextRequest) {
     if (res.ok) {
       const subStarted = Date.now();
       try {
-        await runSubscriptionJob();
+        const daily = await runDailyJob();
+        console.info("tâche quotidienne", JSON.stringify(daily));
         await recordHeartbeat("abonnements", "ok", Date.now() - subStarted);
       } catch (err) {
         await recordHeartbeat("abonnements", "error", Date.now() - subStarted, err instanceof Error ? err.message : "erreur inconnue");
