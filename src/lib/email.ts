@@ -13,6 +13,25 @@ function getResendClient() {
 }
 
 /**
+ * Avertit l'équipe Manguifi qu'un ticket a été ouvert. Le contenu du ticket
+ * n'est pas envoyé par e-mail : seulement le nom de l'entreprise et le sujet.
+ */
+export async function sendSupportTicketEmail(params: { orgName: string; subject: string; priority: string }): Promise<boolean> {
+  const to = process.env.SUPPORT_EMAIL ?? "contact@manguifi.tech";
+  if (!isPlausibleEmail(to)) return false;
+  const resend = getResendClient();
+  if (!resend) return false;
+  const subject = oneLine(`[Ticket ${params.priority}] ${params.orgName} : ${params.subject}`).slice(0, 200);
+  const html = `<p>Nouveau ticket de support.</p><p><strong>Entreprise :</strong> ${escapeHtml(params.orgName)}</p><p><strong>Sujet :</strong> ${escapeHtml(params.subject)}</p><p>Consultez la console pour le détail.</p>`;
+  try {
+    const { error } = await resend.emails.send({ from: FROM, to, subject, html });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Rappel d'échéance à l'administrateur d'une entreprise : fin d'essai ou fin de
  * période d'abonnement. Retourne false sans lever d'erreur si l'envoi échoue.
  */

@@ -110,6 +110,7 @@ model Organization {
   subscription  Subscription?
   companyNotes  CompanyNote[]
   limitExceptions LimitException[]
+  tickets         Ticket[]
   companyFeatures CompanyFeature[]
   sites         Site[]
   teams         Team[]
@@ -631,4 +632,46 @@ model Announcement {
   createdAt   DateTime @default(now())
 
   @@index([startsAt, endsAt])
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+/// Ticket de support ouvert par un administrateur depuis l'application.
+model Ticket {
+  id          String         @id @default(cuid())
+  orgId       String
+  org         Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdById String
+  subject     String
+  body        String
+  status      TicketStatus   @default(OPEN)
+  priority    TicketPriority @default(NORMAL)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  replies     TicketReply[]
+
+  @@index([status, createdAt])
+  @@index([orgId, createdAt])
+}
+
+/// Réponse de l'équipe Manguifi à un ticket.
+model TicketReply {
+  id        String   @id @default(cuid())
+  ticketId  String
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([ticketId, createdAt])
 }
