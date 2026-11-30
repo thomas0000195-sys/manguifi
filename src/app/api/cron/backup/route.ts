@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { recordHeartbeat } from "@/lib/console/heartbeat";
 import { logError } from "@/lib/console/errors";
 import { checkCronAuth } from "@/lib/cron-auth";
+import { buildOrgBackup } from "@/lib/backup/orgBackup";
 import { put, list, del } from "@vercel/blob";
 
 const DEFAULT_RETENTION_DAYS = 30;
@@ -54,41 +55,7 @@ async function runBackup(req: NextRequest) {
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
 
   for (const org of orgs) {
-    const [sites, teams, employees, users, responsableTeams, attendances, justificatifs, overtimes, schedules] =
-      await Promise.all([
-        prisma.site.findMany({ where: { orgId: org.id } }),
-        prisma.team.findMany({ where: { orgId: org.id } }),
-        prisma.employee.findMany({ where: { orgId: org.id } }),
-        // passwordHash is already a one-way bcrypt hash — safe to include so
-        // a restore doesn't leave every account locked out.
-        prisma.user.findMany({ where: { orgId: org.id } }),
-        prisma.responsableTeam.findMany({ where: { user: { orgId: org.id } } }),
-        prisma.attendance.findMany({ where: { orgId: org.id } }),
-        prisma.justificatif.findMany({ where: { orgId: org.id } }),
-        prisma.overtimeRecord.findMany({ where: { orgId: org.id } }),
-        prisma.schedule.findMany({ where: { orgId: org.id } }),
-      ]);
-
-    // Photos and documents are written to the backup file exactly as they
-    // are stored in the database — still AES-256-GCM encrypted (see
-    // lib/crypto.ts). A previous version of this route decrypted them
-    // "for readability", which meant every backup file on disk was a
-    // plaintext copy of every employee photo and justificatif document.
-    // restore-backup.ts writes them back verbatim, so no re-encryption is
-    // needed there either.
-    const payload = {
-      backedUpAt: new Date().toISOString(),
-      org,
-      sites,
-      teams,
-      employees,
-      users,
-      responsableTeams,
-      schedules,
-      attendances,
-      justificatifs,
-      overtimes,
-    };
+    const payload = await buildOrgBackup(org);
 
     const safeName = org.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
     const file = `${BACKUP_PREFIX}${timestamp}_${safeName}_${org.id}.json`;

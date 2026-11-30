@@ -29,6 +29,22 @@ import { get } from "@vercel/blob";
 
 const prisma = createPrismaClient();
 
+const ISO_DATE = /^d{4}-d{2}-d{2}Td{2}:d{2}:d{2}(.d+)?Z$/;
+
+/** Reconvertit les dates ISO du JSON en objets Date, récursivement. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- données JSON hétérogènes
+function revive(value: any): any {
+  if (typeof value === "string" && ISO_DATE.test(value)) return new Date(value);
+  if (Array.isArray(value)) return value.map(revive);
+  if (value && typeof value === "object") {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value)) out[k] = revive(v);
+    return out;
+  }
+  return value;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mirrors the untyped JSON.parse this replaces
 async function loadBackup(source: string): Promise<any> {
   if (existsSync(source)) {
@@ -133,7 +149,24 @@ async function main() {
         },
       });
     }
-  });
+
+    // Tables de la console (sauvegardes version 2). Ordre : après les comptes utilisateurs.
+    // Les identifiants sont conservés, ce qui garde les liens entre tables.
+    if (data.subscription) {
+      const { payments, ...subscription } = data.subscription;
+      await tx.subscription.create({ data: revive(subscription) });
+      for (const p of payments ?? []) await tx.payment.create({ data: revive(p) });
+    }
+    for (const d of data.limitExceptions ?? []) await tx.limitException.create({ data: revive(d) });
+    for (const f of data.companyFeatures ?? []) await tx.companyFeature.create({ data: revive(f) });
+    for (const n of data.companyNotes ?? []) await tx.companyNote.create({ data: revive(n) });
+    for (const t of data.tickets ?? []) {
+      const { replies, ...ticket } = t;
+      await tx.ticket.create({ data: revive(ticket) });
+      for (const r of replies ?? []) await tx.ticketReply.create({ data: revive(r) });
+    }
+    for (const log of data.auditLogs ?? []) await tx.auditLog.create({ data: revive(log) });
+  }, { timeout: 300000, maxWait: 10000 }); // une entreprise complète dépasse le délai par défaut de 5 s
 
   console.log("Restauration terminée, comptes utilisateurs inclus.");
   console.log("Conseillez à chacun de réinitialiser son mot de passe via 'Mot de passe oublié'.");
