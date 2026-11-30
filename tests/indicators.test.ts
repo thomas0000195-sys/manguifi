@@ -275,3 +275,12 @@ test("baromètre : taux de ponctualité et écart du lundi quand le groupe est p
   assert.equal(b.total[0].rate, 80);
   assert.equal(mondayGap(b.byWeekday, b.total), -20);
 });
+
+// --- Retours clients (lot 7b) ---
+import { npsScore } from "../src/lib/console/segments";
+
+test("NPS : promoteurs moins détracteurs, sans réponse = null", () => {
+  assert.equal(npsScore([]), null);
+  assert.equal(npsScore([10, 9, 8, 6, 3]), 0);
+  assert.equal(npsScore([10, 10, 9, 10]), 100);
+});

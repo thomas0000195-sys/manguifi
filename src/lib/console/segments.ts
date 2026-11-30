@@ -75,3 +75,11 @@ export function sectorSummary(rows: { sector: string | null; paying: boolean; tr
     };
   }).sort((a, b) => b.companies - a.companies);
 }
+
+/** Score NPS : pourcentage de promoteurs (9-10) moins pourcentage de détracteurs (0-6). Null sans réponse. */
+export function npsScore(scores: number[]): number | null {
+  if (scores.length === 0) return null;
+  const promoters = scores.filter((s) => s >= 9).length;
+  const detractors = scores.filter((s) => s <= 6).length;
+  return Math.round(((promoters - detractors) / scores.length) * 100);
+}

@@ -524,6 +524,8 @@ model Subscription {
   // Code promo actif (null = aucun). Le prix appliqué est déjà remisé ; promoEndsAt ramène au prix catalogue.
   promoCode           String?
   promoEndsAt         DateTime?
+  // Motif de résiliation (obligatoire à la résiliation depuis la console).
+  cancelReason        String?
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @updatedAt
   payments            Payment[]
@@ -896,4 +898,27 @@ model Prospect {
   updatedAt     DateTime       @updatedAt
 
   @@index([stage, nextActionAt])
+}
+
+/// Réponse d'un administrateur à l'enquête de satisfaction (NPS, note de 0 à 10).
+model NpsResponse {
+  id        String   @id @default(cuid())
+  orgId     String
+  score     Int
+  comment   String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// Demande de fonctionnalité soumise depuis l'application.
+model FeatureRequest {
+  id        String   @id @default(cuid())
+  orgId     String
+  title     String
+  body      String?
+  status    String   @default("A_L_ETUDE")
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
 }
