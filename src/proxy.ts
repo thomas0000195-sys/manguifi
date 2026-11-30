@@ -14,6 +14,17 @@ import { NextRequest, NextResponse } from "next/server";
  * (voir `export const dynamic` dans src/app/layout.tsx).
  */
 export function proxy(request: NextRequest) {
+  // « Voir en tant que » : lecture seule. Toute écriture (action serveur, route
+  // POST, PUT, PATCH, DELETE) est refusée tant que le cookie de session est présent.
+  // Le cookie est signé et daté côté serveur : le blocage ne peut que retirer des droits.
+  const isReadOnly = request.method !== "GET" && request.method !== "HEAD";
+  if (isReadOnly && request.cookies.has("manguifi_viewas")) {
+    return new NextResponse("Lecture seule : aucune modification pendant une session « voir en tant que ».", {
+      status: 403,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
+
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const isDev = process.env.NODE_ENV === "development";
 

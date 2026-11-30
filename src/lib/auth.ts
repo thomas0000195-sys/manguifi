@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import { prisma } from "./prisma";
 import type { Role } from "@prisma/client";
 import { getAuthSecret } from "./secrets";
+import { readViewAs } from "./console/viewAs";
 
 const SESSION_COOKIE = "manguifi_session";
 
@@ -20,6 +21,8 @@ export type SessionPayload = {
   employeeId: string | null;
   /** Empreinte des identifiants au moment de la connexion (voir credentialFingerprint). */
   cv: string;
+  /** true pendant une session « voir en tant que » (lecture seule, voir proxy.ts). */
+  viewAs?: boolean;
 };
 
 /**
@@ -75,6 +78,34 @@ export async function destroySession() {
 }
 
 export async function getSession(): Promise<SessionPayload | null> {
+  // « Voir en tant que » (support, lecture seule) : remplace la session normale
+  // pendant 30 minutes. Les mêmes contrôles de compte et d'entreprise s'appliquent.
+  const viewAs = await readViewAs();
+  if (viewAs) {
+    const target = await prisma.user.findUnique({
+      where: { id: viewAs.userId },
+      select: {
+        passwordHash: true,
+        role: true,
+        orgId: true,
+        employeeId: true,
+        blockedAt: true,
+        org: { select: { suspendedAt: true, deletedAt: true } },
+      },
+    });
+    if (!target || target.orgId !== viewAs.orgId || target.role !== "ADMIN") return null;
+    if (target.blockedAt || target.org.suspendedAt || target.org.deletedAt) return null;
+    return {
+      userId: viewAs.userId,
+      orgId: viewAs.orgId,
+      role: target.role,
+      email: null,
+      employeeId: target.employeeId,
+      cv: credentialFingerprint(target.passwordHash),
+      viewAs: true,
+    };
+  }
+
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return null;

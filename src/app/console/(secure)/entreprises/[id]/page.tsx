@@ -17,6 +17,7 @@ import {
   setFeatureAction,
 } from "@/app/actions/console-company";
 import { suspendCompanyAction, reactivateCompanyAction } from "@/app/actions/console-actions";
+import { startViewAsAction } from "@/app/actions/console-viewas";
 import ConsoleForm from "../ConsoleForm";
 import { Field, inputClass } from "../formParts";
 
@@ -82,6 +83,18 @@ export default async function CompanyPage({
 
       {tab === "infos" && (
         <div className="space-y-6">
+          <section className="rounded-2xl border border-border bg-surface p-4">
+            <h2 className="mb-1 font-semibold">Voir en tant que l&apos;administrateur</h2>
+            <p className="mb-3 text-xs text-muted">
+              Lecture seule, 30 minutes maximum. Toute modification est refusée pendant la session. Tracé dans le journal.
+            </p>
+            {c.archived || c.suspended ? (
+              <p className="text-sm text-muted">Indisponible : l&apos;entreprise est {c.archived ? "archivée" : "suspendue"}.</p>
+            ) : (
+              <ConsoleForm action={startViewAsAction} submitLabel="Ouvrir la session en lecture seule" hidden={hidden} />
+            )}
+          </section>
+
           <section className="rounded-2xl border border-border bg-surface p-4">
             <h2 className="mb-3 font-semibold">Informations légales et contact</h2>
             <ConsoleForm action={updateCompanyLegalAction} submitLabel="Enregistrer" hidden={hidden}>
