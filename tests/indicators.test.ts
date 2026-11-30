@@ -1,0 +1,90 @@
+/**
+ * Indicateurs business (fonctions pures) et lien de relance WhatsApp.
+ * Lancer avec : npm run test:auth
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  monthlyEquivalent,
+  computeMrr,
+  computeArr,
+  mrrByPlan,
+  pendingMonthly,
+  trialConversionRate,
+  monthlyChurnRate,
+  firstBlockedStep,
+  funnelCounts,
+  whatsappRelanceLink,
+  type SubscriptionFact,
+} from "../src/lib/console/indicators";
+
+const basic: SubscriptionFact = { plan: "BASIC", billingCycle: "MENSUEL", priceApplied: 21000, status: "ACTIF" };
+const annualEquipe: SubscriptionFact = { plan: "EQUIPE", billingCycle: "ANNUEL", priceApplied: 550000, status: "ACTIF" };
+const trial: SubscriptionFact = { plan: "PREMIUM", billingCycle: "MENSUEL", priceApplied: 150000, status: "ESSAI" };
+const unpaid: SubscriptionFact = { plan: "ESSENTIEL", billingCycle: "MENSUEL", priceApplied: 100000, status: "IMPAYE" };
+
+test("annuel : mensuel équivalent = prix / 12", () => {
+  assert.equal(monthlyEquivalent(annualEquipe), Math.round(550000 / 12));
+});
+
+test("MRR : seuls les abonnements actifs comptent, annuels ramenés au mois", () => {
+  const mrr = computeMrr([basic, annualEquipe, trial, unpaid]);
+  assert.equal(mrr, 21000 + Math.round(550000 / 12));
+});
+
+test("ARR : MRR × 12", () => {
+  assert.equal(computeArr([basic]), 21000 * 12);
+});
+
+test("MRR par formule : toutes les formules sont présentes, dans l'ordre", () => {
+  const rows = mrrByPlan([basic, annualEquipe]);
+  assert.deepEqual(rows.map((r) => r.plan), ["BASIC", "EQUIPE", "ESSENTIEL", "PREMIUM", "ENTREPRISE"]);
+  assert.equal(rows[0].mrr, 21000);
+  assert.equal(rows[0].companies, 1);
+});
+
+test("en attente : abonnements impayés, mensuel équivalent", () => {
+  assert.equal(pendingMonthly([basic, unpaid, trial]), 100000);
+});
+
+test("conversion : payants parmi les essais terminés, 0 si aucun essai terminé", () => {
+  assert.equal(trialConversionRate([]), 0);
+  const rate = trialConversionRate([
+    { hasPayment: true, status: "ACTIF" },
+    { hasPayment: false, status: "EXPIRE" },
+    { hasPayment: false, status: "ESSAI" },
+  ]);
+  assert.equal(rate, 0.5);
+});
+
+test("désabonnement : résiliations sur 30 jours rapportées à la base", () => {
+  assert.equal(monthlyChurnRate({ activePaying: 9, terminatedLast30Days: 1 }), 0.1);
+  assert.equal(monthlyChurnRate({ activePaying: 0, terminatedLast30Days: 0 }), 0);
+});
+
+test("entonnoir : première étape non franchie", () => {
+  assert.equal(firstBlockedStep({ invitation: true, site: true, employee: false, punch: false }), "employee");
+  assert.equal(firstBlockedStep({ invitation: true, site: true, employee: true, punch: true }), null);
+});
+
+test("entonnoir : compteurs par étape", () => {
+  const counts = funnelCounts([
+    { invitation: true, site: true, employee: true, punch: true },
+    { invitation: true, site: false, employee: false, punch: false },
+  ]);
+  assert.deepEqual(counts, { invitation: 2, site: 1, employee: 1, punch: 1 });
+});
+
+test("relance WhatsApp : numéro local à 9 chiffres reçoit l'indicatif 221", () => {
+  const link = whatsappRelanceLink("77 123 45 67", "Bonjour");
+  assert.equal(link, "https://wa.me/221771234567?text=Bonjour");
+});
+
+test("relance WhatsApp : numéro avec indicatif, sans chiffres parasites", () => {
+  assert.equal(whatsappRelanceLink("+221 77 123 45 67", "Hi")?.startsWith("https://wa.me/221771234567"), true);
+});
+
+test("relance WhatsApp : pas de numéro, pas de lien", () => {
+  assert.equal(whatsappRelanceLink(null, "x"), null);
+  assert.equal(whatsappRelanceLink("12", "x"), null);
+});

@@ -1,11 +1,7 @@
 import Link from "next/link";
-import { getDashboard, type Period } from "@/lib/console/dashboard";
-
-const PERIODS: { key: Period; label: string }[] = [
-  { key: "today", label: "Aujourd'hui" },
-  { key: "7", label: "7 jours" },
-  { key: "30", label: "30 jours" },
-];
+import { prisma } from "@/lib/prisma";
+import { loadBusinessIndicators, loadClientHealth } from "@/lib/console/indicatorsData";
+import { INACTIVITY_DAYS } from "@/lib/console/indicatorsData";
 
 function Card({ label, value, href }: { label: string; value: string | number; href?: string }) {
   const inner = (
@@ -17,76 +13,55 @@ function Card({ label, value, href }: { label: string; value: string | number; h
   return href ? <Link href={href}>{inner}</Link> : inner;
 }
 
-export default async function ConsoleDashboardPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
-  const sp = await searchParams;
-  const period: Period = sp.period === "7" || sp.period === "30" ? sp.period : "today";
-  const data = await getDashboard(period);
-  const max = Math.max(1, ...data.daily.map((d) => d.count));
-  const barWidth = 100 / data.daily.length;
+function fcfa(n: number) {
+  return `${n.toLocaleString("fr-FR")} FCFA`;
+}
+
+export default async function ConsoleDashboardPage() {
+  const now = new Date();
+  const startOfDay = new Date(now);
+  startOfDay.setHours(0, 0, 0, 0);
+
+  const [biz, health, payingCompanies, activeEmployees, punchesToday, unresolved] = await Promise.all([
+    loadBusinessIndicators(now),
+    loadClientHealth(now),
+    prisma.subscription.count({ where: { status: "ACTIF", org: { deletedAt: null, isDemo: false } } }),
+    prisma.employee.count({ where: { status: "ACTIF", org: { isDemo: false, deletedAt: null } } }),
+    prisma.attendance.count({ where: { timestamp: { gte: startOfDay }, org: { isDemo: false, deletedAt: null } } }),
+    prisma.errorLog.count({ where: { status: { not: "RESOLVED" } } }),
+  ]);
+
+  const toProcess: { text: string; href: string }[] = [];
+  if (biz.trialsExpiringSoon > 0) toProcess.push({ text: `${biz.trialsExpiringSoon} essai(s) se terminent dans 7 jours`, href: "/console/entreprises" });
+  if (health.unpaid.length > 0) toProcess.push({ text: `${health.unpaid.length} abonnement(s) impayé(s) à relancer`, href: "/console/clients" });
+  if (health.inactive.length > 0) toProcess.push({ text: `${health.inactive.length} entreprise(s) sans pointage depuis ${INACTIVITY_DAYS} jours`, href: "/console/clients" });
+  if (unresolved > 0) toProcess.push({ text: `${unresolved} erreur(s) non résolue(s)`, href: "/console/erreurs" });
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">Tableau de bord</h1>
-        <div className="flex gap-1 rounded-xl bg-navy-50 p-1">
-          {PERIODS.map((p) => (
-            <Link
-              key={p.key}
-              href={`/console?period=${p.key}`}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium ${period === p.key ? "bg-white text-navy-950 shadow-sm" : "text-muted"}`}
-            >
-              {p.label}
-            </Link>
-          ))}
-        </div>
-      </div>
+      <h1 className="text-xl font-bold">Vue d&apos;ensemble</h1>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Card label="Comptes créés" value={data.indicators.accountsCreated} />
-        <Card label="Entreprises actives (7 j)" value={`${data.indicators.activeCompanies} / ${data.indicators.totalCompanies}`} href="/console/entreprises" />
-        <Card label="Employés actifs (7 j)" value={`${data.indicators.activeEmployees} / ${data.indicators.totalEmployees}`} />
-        <Card label="Pointages (période)" value={data.indicators.punches} />
-        <Card label="Erreurs non résolues" value={data.indicators.unresolvedErrors} href="/console/erreurs" />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <Card
+          label="Entreprises payantes / essai / suspendues"
+          value={`${payingCompanies} / ${biz.trials} / ${biz.suspended}`}
+          href="/console/entreprises"
+        />
+        <Card label="Employés actifs" value={activeEmployees} />
+        <Card label="Pointages aujourd'hui" value={punchesToday} />
+        <Card label="MRR" value={fcfa(biz.mrr)} href="/console/indicateurs" />
+        <Card label="Essais qui expirent (7 j)" value={biz.trialsExpiringSoon} href="/console/entreprises" />
       </div>
 
       <section className="rounded-2xl border border-border bg-surface p-4">
-        <h2 className="text-sm font-semibold">Pointages par jour</h2>
-        <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="mt-3 h-40 w-full" role="img" aria-label="Pointages par jour">
-          {data.daily.map((d, i) => {
-            const h = (d.count / max) * 36;
-            return <rect key={d.day} x={i * barWidth + barWidth * 0.15} y={38 - h} width={barWidth * 0.7} height={h} className="fill-navy-700" />;
-          })}
-        </svg>
-        <p className="mt-2 text-xs text-muted">Maximum sur la période : {max}</p>
-      </section>
-
-      <section className="rounded-2xl border border-border bg-surface p-4">
-        <h2 className="text-sm font-semibold">Alertes en cours</h2>
-        {data.alerts.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">Aucune alerte.</p>
+        <h2 className="text-sm font-semibold">À traiter</h2>
+        {toProcess.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">Rien à traiter pour le moment.</p>
         ) : (
           <ul className="mt-2 space-y-2">
-            {data.alerts.map((a, i) => (
-              <li key={i}>
-                <Link href={a.href} className={`block rounded-lg px-3 py-2 text-sm ${a.severity === "critical" ? "bg-red-50 text-red-700" : "bg-orange-50 text-orange-700"}`}>
-                  {a.text}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="rounded-2xl border border-border bg-surface p-4">
-        <h2 className="text-sm font-semibold">Dernières inscriptions</h2>
-        {data.recentCompanies.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">Aucune inscription sur la période.</p>
-        ) : (
-          <ul className="mt-2 divide-y divide-border text-sm">
-            {data.recentCompanies.map((c) => (
-              <li key={c.id} className="flex justify-between py-2">
-                <Link href={`/console/entreprises/${c.id}`} className="font-medium text-navy-950 hover:underline">{c.name}</Link>
-                <span className="text-muted">{c.createdAt.toLocaleDateString("fr-FR")}</span>
+            {toProcess.map((a) => (
+              <li key={a.text}>
+                <Link href={a.href} className="block rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-800">{a.text}</Link>
               </li>
             ))}
           </ul>
